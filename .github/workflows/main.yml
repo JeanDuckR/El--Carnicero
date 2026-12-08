@@ -1,0 +1,93 @@
+name: Compilar APK y PC
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compilar
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: APK para Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Preparar proyecto
+        run: |
+          unzip -q apps.zip -d build
+          cp index.html build/android-app/www/index.html
+      - name: Compilar APK
+        working-directory: build/android-app
+        run: |
+          npm ci || npm install
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/el-carnicero.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: el-carnicero.apk
+
+  windows:
+    name: Version para PC (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Preparar proyecto
+        shell: pwsh
+        run: |
+          Expand-Archive -Path apps.zip -DestinationPath build -Force
+          Copy-Item index.html build/pc/app/index.html -Force
+          Copy-Item server.js build/pc/app/server.js -Force
+      - name: Compilar .exe
+        working-directory: build/pc
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install
+          npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            build/pc/dist/El-Carnicero-Windows.exe
+            build/pc/dist/El-Carnicero-Windows.zip
+
+  publicar:
+    name: Publicar descargas
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: descargas
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: El Carnicero v1.${{ github.run_number }}
+          body: |
+            - el-carnicero.apk: para celulares Android.
+            - El-Carnicero-Windows.exe: para PC, se abre directo sin instalar.
+            - El-Carnicero-Windows.zip: para PC, descomprime y abre "El Carnicero.exe" (arranca mas rapido).
+          make_latest: true
+          files: descargas/*
