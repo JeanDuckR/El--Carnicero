@@ -17,18 +17,28 @@ jobs:
     name: APK para Android
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Preparar proyecto
+        shell: bash
         run: |
-          unzip -q apps.zip -d build
-          cp index.html build/android-app/www/index.html
+          set -e
+          if ! ls apps*.zip >/dev/null 2>&1; then
+            Z=$(find . -iname 'subir-a-github*.zip' -not -path './.git/*' | head -1)
+            if [ -n "$Z" ]; then unzip -o -q "$Z" -d . ; fi
+          fi
+          A=$(find . -iname 'apps*.zip' -not -path './.git/*' | head -1)
+          I=$(find . -name 'index.html' -not -path './.git/*' -not -path './build/*' | head -1)
+          if [ -z "$A" ]; then echo "::error::Falta apps.zip en el repositorio. Subelo con Add file > Upload files."; ls -la; exit 1; fi
+          if [ -z "$I" ]; then echo "::error::Falta index.html en el repositorio."; ls -la; exit 1; fi
+          unzip -q -o "$A" -d build
+          cp "$I" build/android-app/www/index.html
       - name: Compilar APK
         working-directory: build/android-app
         run: |
@@ -47,16 +57,25 @@ jobs:
     name: Version para PC (Windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
       - name: Preparar proyecto
-        shell: pwsh
+        shell: bash
         run: |
-          Expand-Archive -Path apps.zip -DestinationPath build -Force
-          Copy-Item index.html build/pc/app/index.html -Force
-          Copy-Item server.js build/pc/app/server.js -Force
+          set -e
+          if ! ls apps*.zip >/dev/null 2>&1; then
+            Z=$(find . -iname 'subir-a-github*.zip' -not -path './.git/*' | head -1)
+            if [ -n "$Z" ]; then unzip -o -q "$Z" -d . ; fi
+          fi
+          A=$(find . -iname 'apps*.zip' -not -path './.git/*' | head -1)
+          I=$(find . -name 'index.html' -not -path './.git/*' -not -path './build/*' | head -1)
+          S=$(find . -name 'server.js' -not -path './.git/*' -not -path './build/*' | head -1)
+          if [ -z "$A" ]; then echo "::error::Falta apps.zip en el repositorio."; ls -la; exit 1; fi
+          unzip -q -o "$A" -d build
+          cp "$I" build/pc/app/index.html
+          if [ -n "$S" ]; then cp "$S" build/pc/app/server.js; fi
       - name: Compilar .exe
         working-directory: build/pc
         shell: pwsh
@@ -88,6 +107,6 @@ jobs:
           body: |
             - el-carnicero.apk: para celulares Android.
             - El-Carnicero-Windows.exe: para PC, se abre directo sin instalar.
-            - El-Carnicero-Windows.zip: para PC, descomprime y abre "El Carnicero.exe" (arranca mas rapido).
+            - El-Carnicero-Windows.zip: para PC, descomprime y abre "El Carnicero.exe".
           make_latest: true
           files: descargas/*
