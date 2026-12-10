@@ -3,7 +3,7 @@
 // Uso:  node server.js   (en Render se inicia solo). La version de PC tambien lo usa por dentro.
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const VER = 1, MAXP = 4, MAX_ROOMS = 300;
+const VER = 4, MAXP = 4, MAX_ROOMS = 300;
 
 function lanIPs() {
   try { const out = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address); return out; }
@@ -67,7 +67,7 @@ function startServer(opts = {}) {
       if (m.t === 'ping') { send(ws, { t: 'pong', c: m.c }); return; }
       if (m.t === 'create' || m.t === 'join') {
         if (r) return;
-        if (m.v !== VER) { send(ws, { t: 'err', m: 'El juego y el servidor son de versiones distintas. Actualiza ambos.' }); return; }
+        if (m.v !== VER) { send(ws, { t: 'err', m: (m.v || 0) < VER ? 'Tu juego esta desactualizado. Descarga la version nueva de El Carnicero y vuelve a intentarlo.' : 'El servidor tiene una version vieja del juego. Avisa a quien lo administra.' }); return; }
         if (m.t === 'create') {
           if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', m: 'El servidor esta lleno, intenta mas tarde.' }); return; }
           const room = { code: newCode(), host: ws, players: new Map(), started: false, diff: 'normal' };
