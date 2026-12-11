@@ -16,7 +16,7 @@ try:
     f=mk('host');f.click('button[data-mm=coop]');f.fill('#nName','Javi');f.click('button[data-co=create]');f.wait_for_function("NET.role=='host'",timeout=15000);code=f.evaluate("NET.code")
     a=mk('cli');a.click('button[data-mm=coop]');a.fill('#nName','Vale');a.fill('#nCode',code);a.click('button[data-co=join]');a.wait_for_function("NET.role=='client'",timeout=15000)
     f.click('button[data-co=start]');a.wait_for_function("S.st=='play'",timeout=30000);f.wait_for_function("S.st=='play'",timeout=30000)
-    for pg in (f,a):pg.evaluate("S.inv=1e9;S.hp=S.mhp=999;window.__near=function(x,z,r){for(let rr=.15;rr<=(r||1.25);rr+=.05)for(let q=0;q<6.28;q+=.25){const px=x+Math.cos(q)*rr,pz=z+Math.sin(q)*rr;if(!hit(px,pz,.31)){S.x=px;S.z=pz;return [px,pz]}}return null};0")
+    for pg in (f,a):pg.evaluate("if(typeof MG21!='undefined')MG21.auto=1;S.inv=1e9;S.hp=S.mhp=999;window.__near=function(x,z,r){for(let rr=.15;rr<=(r||1.25);rr+=.05)for(let q=0;q<6.28;q+=.25){const px=x+Math.cos(q)*rr,pz=z+Math.sin(q)*rr;if(!hit(px,pz,.31)){S.x=px;S.z=pz;return [px,pz]}}return null};0")
     a.wait_for_timeout(2500)
     log('objetos host:',f.evaluate("ITM.map(t=>[t.h,+t.x.toFixed(1),+t.z.toFixed(1)]).join(' ')"))
     log('objetos cli :',a.evaluate("ITM.map(t=>[t.h,+t.x.toFixed(1),+t.z.toFixed(1)]).join(' ')"))

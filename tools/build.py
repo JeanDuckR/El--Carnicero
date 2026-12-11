@@ -59,7 +59,8 @@ m=re.search(r"\(c\?'Silencio\. Solo quedas.*?La fábrica sigue funcionando\.'\)\
 s=s[:m.start()]+"endTxt(c,r)"+s[m.end():]
 rep("netSend(W)}","netSnapX(W);netSend(W)}")
 rep("re\\u00fane las 3 llaves (roja, azul y dorada) y escapa por la entrada principal.","re\\u00fane las 3 llaves y sal al patio. Derrota al capataz, usa su tarjeta en la torre de vigilancia y resiste mientras se abre el port\\u00f3n.")
-rep('[["Javier Simpape",0],["Valentino Torres",0],["Gaspar Kerrol",0],["Mara Pinte",1],["Dante Pérez",0],["Zahir Robinson",0],["Alonso Pezuña",0],["Alonso Menz",0]]','[["Javier Simpape",0],["Zahir Robinson",0],["Gaspar Kerrol",0],["Kimey Pinto",0],["Dante Pérez",0],["Valentino Torres",0],["Julio Pezuña",0],["Alonso Menz",0]]')
+rep("['Javier Simpape',0],['Dante Pérez',0],['Gaspar Kerrol',0]];","['Javier Simpape',0],['Benjamín Pérez',0],['Gaspar Kerrol',0]];")  # lista vieja sin uso, por si acaso
+rep('[["Javier Simpape",0],["Valentino Torres",0],["Gaspar Kerrol",0],["Mara Pinte",1],["Dante Pérez",0],["Zahir Robinson",0],["Alonso Pezuña",0],["Alonso Menz",0]]','[["Javier Simpape",0],["Zahir Robinson",0],["Gaspar Kerrol",0],["Kimey Pinto",0],["Benjamín Pérez",0],["Valentino Torres",0],["Alonso Pezuña",0],["Alonso Menz",0]]')
 rep('const RUSTTX=toTex(rustCanvas()),WOODTX=toTex(woodCanvas()),BRLTX=toTex(barrelCanvas()),MEATTX=toTex(meatCanvas()),BLADETX=toTex(bladeCanvas());','const _cRu=rustCanvas(),_cWo=woodCanvas(),_cBr=barrelCanvas(),_cMe=meatCanvas(),_cBl=bladeCanvas();const RUSTTX=toTex(_cRu),WOODTX=toTex(_cWo),BRLTX=toTex(_cBr),MEATTX=toTex(_cMe),BLADETX=toTex(_cBl);const PBRX=pbrMaps({rust:_cRu,wood:_cWo,barrel:_cBr,meat:_cMe,blade:_cBl});')
 rep('const WOODM=new THREE.MeshStandardMaterial({map:WOODTX,roughness:.85}),RUSTM=new THREE.MeshStandardMaterial({map:RUSTTX,roughness:.6,metalness:.45}),MEATM=new THREE.MeshStandardMaterial({map:MEATTX,roughness:.4}),BELTM=new THREE.MeshStandardMaterial({color:0x151515,roughness:.7}),BLADEM=new THREE.MeshStandardMaterial({map:BLADETX,metalness:.85,roughness:.28});','const WOODM=new THREE.MeshStandardMaterial({map:WOODTX,bumpMap:PBRX.wood.b,bumpScale:.03,roughnessMap:PBRX.wood.r,roughness:PBRX.wood.r?1:.85}),RUSTM=new THREE.MeshStandardMaterial({map:RUSTTX,bumpMap:PBRX.rust.b,bumpScale:.025,roughnessMap:PBRX.rust.r,roughness:PBRX.rust.r?1:.6,metalness:.5}),MEATM=new THREE.MeshStandardMaterial({map:MEATTX,bumpMap:PBRX.meat.b,bumpScale:.04,roughnessMap:PBRX.meat.r,roughness:PBRX.meat.r?1:.4}),BELTM=new THREE.MeshStandardMaterial({color:0x151515,roughness:.7}),BLADEM=new THREE.MeshStandardMaterial({map:BLADETX,bumpMap:PBRX.blade.b,bumpScale:.005,roughnessMap:PBRX.blade.r,metalness:.9,roughness:PBRX.blade.r?1:.28});')
 rep('const WALLM=[0,1].map(i=>new THREE.MeshStandardMaterial({map:WALLTX[i],normalMap:WALLN[i],roughness:.92}));',"const WALLM=[0,1].map(i=>new THREE.MeshStandardMaterial({map:WALLTX[i],normalMap:WALLN[i],roughnessMap:PERF?null:toTex(pbrRough([_w0,_w1][i][0],'wall')),roughness:PERF?.92:1}));")
@@ -84,14 +85,26 @@ W18D=open(W+'v18/world18.json',encoding='utf-8').read()
 V18JS='\n'.join(open(W+'v18/'+f,encoding='utf-8').read() for f in ['tex18.js','furn18.js','world18.js','items18.js','missions18.js','boss18.js','ending18.js','tweaks18.js']).replace('/*W18DATA*/null',W18D)
 # v19: retratos de los cerdos y voces nuevas (voices19.js lo genera tools/voces19.py)
 V18JS+='\n'+'\n'.join(open(W+'v19/'+f,encoding='utf-8').read() for f in ['portraits19.js','voices19.js'] if os.path.exists(W+'v19/'+f))
+# v20: celular (menús, botones, calidad), pausa por capas (nota + menú) y cinemática sin enemigos
+V18JS+='\n'+open(W+'v20/movil20.js',encoding='utf-8').read()
+# v21: animaciones, luces y shaders, espada carmesí, minijuegos, sala segura, jefes del ático, cinemáticas y cuadros con susto
+V18JS+='\n'+'\n'.join(open(W+'v21/'+f,encoding='utf-8').read() for f in ['anim21.js','luz21.js','espada21.js','mini21.js','segura21.js','jefes21.js','cine21.js','cuadros21.js'])
 rep("\ninit();applyGfx();buildMenu();tcOn();loop();","\n"+open(W+'v13/v13.js',encoding='utf-8').read()+'\n'+open(W+'v14/v14.js',encoding='utf-8').read()+'\n'+open(W+'v15/v15.js',encoding='utf-8').read()+'\n'+open(W+'v16/chars.js',encoding='utf-8').read()+'\n'+open(W+'v16/main.js',encoding='utf-8').read()+'\n'+open(W+'v16/ai.js',encoding='utf-8').read()+'\n'+open(W+'v16/boss.js',encoding='utf-8').read()+'\n'+open(W+'v17/portraits_v17.js',encoding='utf-8').read()+'\n'+V18JS+"\ninit();applyGfx();buildMenu();tcOn();loop();")
 
 rep("const NETV=3,","const NETV=4,")
+rep("const NETV=4,","const NETV=5,")
 rep("if(e.t!='jefe')faceUpd(e,dx,dz);else e.m.rotation.y=Math.atan2(dx,dz);if(e.t=='jefe'){bossUpd(e,T,d,W,dx,dz);","if(e.b2){boss2Upd(e,T,d,W,dx,dz);e.m.position.set(e.x,0,e.z);continue}if(e.t!='jefe')faceUpd(e,dx,dz);else e.m.rotation.y=Math.atan2(dx,dz);if(e.t=='jefe'){bossUpd(e,T,d,W,dx,dz);")
 rep("if(!S.yard&&S.z>20.6){S.yard=1;","if(!S.yard&&S.z>20.6&&S.x<30){S.yard=1;")
 rep("for(const p of NET.P.values())if(p.tz>20.6)ya=1;","for(const p of NET.P.values())if(p.tz>20.6&&p.tx<30)ya=1;")
 rep("if(butch||(pig&&!suit&&!o.boss)){const ap=","if(!o.noap&&(butch||(pig&&!suit&&!o.boss))){const ap=")
 rep("if(pig&&!suit&&!o.boss){const[c2,k2]=cv(64,32);","if(pig&&!suit&&!o.boss&&!o.noap){const[c2,k2]=cv(64,32);")
+# v20: suavizado de bordes también en celulares con 4 GB o más; las notas no cuentan como toques de cámara;
+# Esc y el botón Atrás cierran primero el menú (que ahora puede estar encima de una nota); avisos con dibujos en el celular
+rep("antialias:!TOUCH0,","antialias:!TOUCH0||(navigator.deviceMemory||4)>=4,")
+rep("t.target.closest('.tb,#mb,#menu,#mapov,#ov')","t.target.closest('.tb,#mb,#menu,#mapov,#ov,#ui8')")
+rep("if(e.key=='Escape'){if(uiOpen){closeUI();return}if(mapOpen){closeMap();return}paused?closeMenu():openMenu();return}","if(e.key=='Escape'){if(menuOn20()){closeMenu();return}if(uiOpen){closeUI();return}if(mapOpen){closeMap();return}openMenu();return}")
+rep("CapApp.addListener('backButton',()=>{if(uiOpen){closeUI();return}if(mapOpen){closeMap();return}if(S.st=='play'){paused?closeMenu():openMenu();return}","CapApp.addListener('backButton',()=>{if(menuOn20()){closeMenu();return}if(uiOpen){closeUI();return}if(mapOpen){closeMap();return}if(S.st=='play'){openMenu();return}")
+rep("(ni?'[E] '+ni.l+'<br>':'')+(ne?'[F] Comer '+ne.label:'')","(ni?K20('E')+ni.l+'<br>':'')+(ne?K20('F')+'Comer '+ne.label:'')")
 open(OUT+'matadero3d.html','w',encoding='utf-8').write(s)
 open(OUT+'game.js','w',encoding='utf-8').write(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])
 t=open(W+'lib/three.min.js',encoding='utf-8').read()

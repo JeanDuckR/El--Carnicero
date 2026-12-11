@@ -3,7 +3,7 @@
 // Uso:  node server.js   (en Render se inicia solo). La version de PC tambien lo usa por dentro.
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const VER = 4, MAXP = 4, MAX_ROOMS = 300;
+const VER = 5, MAXP = 4, MAX_ROOMS = 300;
 
 function lanIPs() {
   try { const out = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address); return out; }

@@ -5,8 +5,8 @@
    javier = Javier Simpape, el Operario 47 (delantal, manzana)
    capataz = Zahir Robinson (gorra, impermeable mojado, garrote, tarjeta del portón)
    menz = Alonso Menz, gerente (traje, monóculo, puro, copa de vino)
-   dante = Dante Pérez, seguridad (gorra de guardia, placa, radio, linterna desde abajo)
-   julio = Julio Pezuña, contador (visera verde, lentes, libro de cuentas) */
+   dante = Benjamín Pérez, seguridad (gorra de guardia, placa, radio, linterna desde abajo)
+   julio = Alonso Pezuña, contador (visera verde, lentes, libro de cuentas) */
 function p19(C){const O=s=>pr2Op(C,s);return{O,sym:f=>{f(1);f(-1)},X:(sd,x)=>300+sd*(x-300),
  M:(draw,col,amt,o)=>pr2PaintMask(C,pr2Mask(C,draw),col,amt,o),
  ring:(cx,cy,rx,ry,r,z,h,c,m,sp)=>{const pts=[];for(let i=0;i<=28;i++){const a=i/28*6.2832;pts.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*ry,r,z])}O({t:pts,h,c,m,sp,op:'max'})}}}
@@ -158,7 +158,7 @@ function pr2Menz(C){const{O,sym,X,M,ring}=p19(C),SK=[.93,.67,.63],CL=[.13,.13,.1
  pr2Detail(C,{dirt:.25});
  return{key:[-.5,-.72,.5],keyC:[1.5,1.15,.82],fillC:[.12,.10,.10],amb:.035,sat:.62}}
 
-/* ---- Dante Pérez, jefe de seguridad: gorra de guardia, placa, radio al hombro; sin dormir, la linterna lo alumbra desde abajo ---- */
+/* ---- Benjamín Pérez, jefe de seguridad: gorra de guardia, placa, radio al hombro; sin dormir, la linterna lo alumbra desde abajo ---- */
 function pr2Dante(C){const{O,sym,X,M}=p19(C),SK=[.88,.63,.60],CL=[.10,.13,.22];
  pr2PigBody(C,{CL,fat:.85});
  sym(sd=>{O({t:[[X(sd,250),448,7,0],[X(sd,172),488,7,0]],h:4});O({e:[X(sd,236),540,32,22],h:3});M(x=>{x.strokeStyle='#000';x.lineWidth=1.5;x.strokeRect(X(sd,236)-30,520,60,40)},[.05,.07,.12],.7)});
@@ -182,7 +182,7 @@ function pr2Dante(C){const{O,sym,X,M}=p19(C),SK=[.88,.63,.60],CL=[.10,.13,.22];
  pr2Detail(C,{dirt:.35});
  return{key:[.05,.82,.55],keyC:[1.3,1.28,1.2],fill:[-.6,-.4,.7],fillC:[.10,.16,.32],rim:[.8,-.4,-.25],rimC:[.3,.4,.65],amb:.03,sat:.55}}
 
-/* ---- Julio Pezuña, el contador: flaco y ojeroso, visera verde, lentes redondos, lápiz en la oreja, libro de cuentas ---- */
+/* ---- Alonso Pezuña, el contador: flaco y ojeroso, visera verde, lentes redondos, lápiz en la oreja, libro de cuentas ---- */
 function pr2Julio(C){const{O,sym,X,M,ring}=p19(C),SK=[.86,.66,.64],CL=[.80,.78,.70];
  pr2PigBody(C,{CL,fat:.1});
  sym(sd=>M(x=>{x.fillStyle='#000';x.beginPath();x.moveTo(X(sd,240)-11,440);x.lineTo(X(sd,240)+11,440);x.lineTo(X(sd,234)+12,800);x.lineTo(X(sd,234)-12,800);x.closePath();x.fill()},[.36,.08,.08],1,{h:2,sp:.25}));

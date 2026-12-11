@@ -143,6 +143,18 @@ def main():
     voices, ports, lines = {}, {}, {}
     for n, c in enumerate(cfg['clips']):
         fx = dict(FX, **(LINE_FX if c.get('linea') else {}), **c.get('fx', {}))
+        key = str(c.get('linea') or c['nota'])
+        out = os.path.join(AUD, 'salida', f"linea_{key}.mp3" if c.get('linea') else f"nota_{key}_{c['port']}.mp3")
+        srcs = [f for f, a, b in c['parts']] if c.get('parts') else (c['src'] if isinstance(c['src'], list) else [c['src']])
+        if not all(os.path.exists(os.path.join(AUD, 'originales', f)) for f in srcs):
+            # las grabaciones originales no van a GitHub: si faltan, se usa el MP3 ya procesado de audio/v19/salida
+            if not os.path.exists(out):
+                sys.exit(f'Falta la grabación original de {key} ({", ".join(srcs)}) y tampoco está {out}')
+            b64 = 'data:audio/mpeg;base64,' + base64.b64encode(open(out, 'rb').read()).decode()
+            if c.get('linea'): lines[key] = b64
+            else: voices[key] = b64; ports[key] = c['port']
+            print(f"{key:>10} ({c.get('port', 'en el juego')}): sin original, se usa el MP3 ya procesado")
+            continue
         if c.get('parts'):
             cache = {}
             for f, a, b in c['parts']:
@@ -156,8 +168,6 @@ def main():
         d0 = len(x) / SR
         x = tighten(x, fx)
         y = vhs(x, fx, n + 7)
-        key = str(c.get('linea') or c['nota'])
-        out = os.path.join(AUD, 'salida', f"linea_{key}.mp3" if c.get('linea') else f"nota_{key}_{c['port']}.mp3")
         to_mp3(y, out, fx['bitrate'])
         b64 = 'data:audio/mpeg;base64,' + base64.b64encode(open(out, 'rb').read()).decode()
         if c.get('linea'): lines[key] = b64
