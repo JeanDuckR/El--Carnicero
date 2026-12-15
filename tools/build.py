@@ -89,7 +89,16 @@ V18JS+='\n'+'\n'.join(open(W+'v19/'+f,encoding='utf-8').read() for f in ['portra
 V18JS+='\n'+open(W+'v20/movil20.js',encoding='utf-8').read()
 # v21: animaciones, luces y shaders, espada carmesí, minijuegos, sala segura, jefes del ático, cinemáticas y cuadros con susto
 V18JS+='\n'+'\n'.join(open(W+'v21/'+f,encoding='utf-8').read() for f in ['anim21.js','luz21.js','espada21.js','mini21.js','segura21.js','jefes21.js','cine21.js','cuadros21.js'])
-rep("\ninit();applyGfx();buildMenu();tcOn();loop();","\n"+open(W+'v13/v13.js',encoding='utf-8').read()+'\n'+open(W+'v14/v14.js',encoding='utf-8').read()+'\n'+open(W+'v15/v15.js',encoding='utf-8').read()+'\n'+open(W+'v16/chars.js',encoding='utf-8').read()+'\n'+open(W+'v16/main.js',encoding='utf-8').read()+'\n'+open(W+'v16/ai.js',encoding='utf-8').read()+'\n'+open(W+'v16/boss.js',encoding='utf-8').read()+'\n'+open(W+'v17/portraits_v17.js',encoding='utf-8').read()+'\n'+V18JS+"\ninit();applyGfx();buildMenu();tcOn();loop();")
+# v22: música adaptable y efectos, logros, rincón escondido, modo pajero, jefes más duros, personajes
+V22=['musica22.js','cuadro22.js','logros22.js','carteles22.js','rincon22.js','pajero22.js','jefes22.js','personajes22.js','logo22.js','avatar22.js','tienda22.js','fisica22.js','cuenta22.js','optim22.js']
+V18JS+='\n'+'\n'.join(open(W+'v22/'+f,encoding='utf-8').read() for f in V22 if os.path.exists(W+'v22/'+f))
+# v22: la música MP3 vieja se reemplaza por la sintetizada (ahorra 2,8 MB)
+s=re.sub(r'(<script type="text/plain" id="mus">)[^<]*(</script>)',r'\1\2',s,count=1)
+# v22: si voices19.js ya trae las voces viejas (rehechas desde las grabaciones originales), se quitan las de v14.js
+V14JS=open(W+'v14/v14.js',encoding='utf-8').read()
+if '/*VOZ22:' in V18JS:
+    V14JS=re.sub(r'const VOICE_SRC=\{[^}]*\};','const VOICE_SRC={};',V14JS,count=1)
+rep("\ninit();applyGfx();buildMenu();tcOn();loop();","\n"+open(W+'v13/v13.js',encoding='utf-8').read()+'\n'+V14JS+'\n'+open(W+'v15/v15.js',encoding='utf-8').read()+'\n'+open(W+'v16/chars.js',encoding='utf-8').read()+'\n'+open(W+'v16/main.js',encoding='utf-8').read()+'\n'+open(W+'v16/ai.js',encoding='utf-8').read()+'\n'+open(W+'v16/boss.js',encoding='utf-8').read()+'\n'+open(W+'v17/portraits_v17.js',encoding='utf-8').read()+'\n'+V18JS+"\ninit();applyGfx();buildMenu();tcOn();loop();")
 
 rep("const NETV=3,","const NETV=4,")
 rep("const NETV=4,","const NETV=5,")

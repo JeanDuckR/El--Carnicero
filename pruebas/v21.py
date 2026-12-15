@@ -10,7 +10,8 @@ SEC = sys.argv[1:] or ['humo', 'cuadros', 'mini', 'espada', 'segura', 'muerte', 
 errs = []
 def log(*a): print(*a, flush=True)
 with sync_playwright() as p:
-    b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'])
+    try: b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'])
+    except Exception: b = p.chromium.launch(channel='msedge', args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'])  # sin el Chromium de Playwright: usar Edge
     ctx = b.new_context(viewport={'width': 800, 'height': 450})
     ctx.add_init_script("try{localStorage.setItem('mat3d',JSON.stringify({res:.5,fps:30,autores:false,shadows:false}))}catch(e){};window.AudioContext=undefined;window.webkitAudioContext=undefined;")
     pg = ctx.new_page()
@@ -30,6 +31,7 @@ with sync_playwright() as p:
         e = [x for x in errs if 'GPU stall' not in x and 'Automatic fallback' not in x]
         log('   errores ' + t + ':', e[:8] if e else 'ninguno'); errs.clear()
     start()
+    ev("if(typeof FX22!='undefined')FX22.nolook=1;0")   # las pruebas teletransportan al jugador sin mirar el objeto
     if 'humo' in SEC:
         log('== humo ==')
         nap(3); log('   cuadros:', ev("PNT21.length"), ev("PNT21.map(p=>[+p.x.toFixed(1),+p.z.toFixed(1)]).join(' ')"))
@@ -77,7 +79,7 @@ with sync_playwright() as p:
         ev("S.owned.espada=1;setWep('espada');0"); nap(.5); log('   arma', ev("S.wep"), '| modelo visible', ev("SWD21.g.visible"))
         shot('espada_quieta')
         ev("S.atk=20;S.combo=0;0"); nap(.12); shot('espada_tajo')
-        r = ev("(()=>{const e=S.en.find(q=>q.hp>0&&HUM18.has(q.t));const hp=e.hp;e.x=S.x+Math.sin(yaw)*-1.2;e.z=S.z+Math.cos(yaw)*-1.2;meleeFrom(S.x,S.z,-Math.sin(yaw),-Math.cos(yaw),PW.espada,1,NET.id);return [e.t,hp,e.hp]})()")
+        r = ev("(()=>{S.x=3;S.z=14.7;const e=S.en.find(q=>q.hp>0&&HUM18.has(q.t));const hp=e.hp;e.x=S.x+Math.sin(yaw)*-1.2;e.z=S.z+Math.cos(yaw)*-1.2;meleeFrom(S.x,S.z,-Math.sin(yaw),-Math.cos(yaw),PW.espada,1,NET.id);return [e.t,hp,e.hp]})()")
         log('   humano', r[0], 'vida', r[1], '->', r[2])
         errores('espada')
     if 'segura' in SEC:
@@ -114,7 +116,10 @@ with sync_playwright() as p:
             ev(f"(e=>{{const p=e.pg21.find(q=>q.on);if(p){{pgBreak21(e,e.pg21.indexOf(p))}}}})({es});0"); nap(.2)
         log('   sin páginas: vida', ev(f"{es}.hp"), 'real', ev(f"{es}.rhp"), 'vulnerable', ev(f"{es}.vuln"))
         ev(f"(e=>{{e.stun=0;S.x=e.x-1;S.z=e.z;meleeFrom(S.x,S.z,1,0,PW.cuchilla,.2,NET.id)}})({es});0"); nap(.5)
-        log('   un golpe débil -> vivo?', ev(f"!!{es}"))
+        log('   un golpe débil -> sigue vivo (v22: segunda fase con furia)?', ev(f"!!{es}"), '| vida', ev(f"(e=>e&&+e.hp.toFixed(1))({es})"))
+        for i in range(12):
+            ev(f"(e=>{{if(e){{e.stun=0;S.x=e.x-1;S.z=e.z;meleeFrom(S.x,S.z,1,0,PW.mazo,5,NET.id)}}}})({es});0"); nap(.35)
+        log('   golpes fuertes -> muerto?', not ev(f"!!{es}"))
         li = "S.en.find(e=>e.t=='lider')"
         log('   líder', ev(f"(e=>e&&[e.hp,WP.lider.hp,WP.lider.dmg])({li})"))
         errores('jefes')

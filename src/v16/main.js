@@ -89,7 +89,7 @@ function mechH(){if(S.mech||!S.gen||!(S.pad[0]&&S.pad[1]&&S.pad[2]&&S.chainCut))
 /* interacción */
 const _ni16=nearInter;nearInter=function(){let b=_ni16();if(b&&typeof b.l=='string'&&b.l.indexOf('Revisar la puerta principal')==0)b=null;
  if(b&&b.l=='Encender el generador'){if(!hasIt('wrench'))b=Object.assign({},b,{l:'Generador (falta una llave inglesa)',f:()=>say('El generador está trabado. Necesitas una llave inglesa para arrancarlo.',300)});else b=Object.assign({},b,{l:'Arrancar el generador (llave inglesa)'})}
- if(S.down)return b;let bd=b?Math.hypot(S.x-b.x,S.z-b.z):1e9;const c=[];
+ if(S.down)return b;let bd=b?Math.hypot(S.x-b.x,S.z-b.z)+lk22(b.x,b.z):1e9;const c=[];
  for(const t of ITM)if(t.h===-1)c.push({x:t.x,z:t.z,r:1.4,l:'Tomar '+itName(t)+(t.k=='key'&&hasIt('key')?' (dejas la '+hasIt('key').n+')':''),f:()=>itPick(t)});
  if(!S.mech){const myK=hasIt('key'),ci=myK?PADN.indexOf(myK.n):-1;let o;
   if(myK&&!S.pad[ci])o={l:'Abrir el candado '+PADA[ci],f:()=>{if(NET.role=='client')netSend({t:'a',k:'it',o:'pad',c:ci});else if(padH(ci,LID()))say('Abriste el candado '+PADA[ci]+'. '+(doorMissing().length?'Falta: '+doorMissing().join(' y ')+'.':'Ahora acciona el mecanismo.'),300)}};
@@ -97,7 +97,7 @@ const _ni16=nearInter;nearInter=function(){let b=_ni16();if(b&&typeof b.l=='stri
   else o={l:'Revisar la puerta del patio',f:()=>{const m=doorMissing();say(m.length?'Puerta trabada: '+m.join(' y ')+'. Después, el mecanismo de la derecha.':'Ya está libre. Acciona el mecanismo de la derecha.',360)}};
   c.push(Object.assign({x:14.5,z:19.1,r:2},o));
   c.push({x:17.05,z:19.15,r:1.3,l:'Accionar el mecanismo',f:()=>{if(!S.gen)return say('El mecanismo no tiene energía. Arranca el generador.',300);const m=doorMissing();if(m.length)return say('La palanca no baja: falta '+m.join(' y ')+'.',300);if(NET.role=='client')netSend({t:'a',k:'it',o:'mech'});else if(mechH())say('Los engranajes giran... la puerta del patio se abre.',300)}})}
- for(const o of c){const d=Math.hypot(S.x-o.x,S.z-o.z);if(d<o.r&&d<bd){bd=d;b=o}}return b};
+ for(const o of c){const d=Math.hypot(S.x-o.x,S.z-o.z)+lk22(o.x,o.z);if(d<o.r&&d<bd){bd=d;b=o}}return b};
 /* anfitrión: valida acciones de objetos y la llave inglesa del generador */
 const _na16=netAction;netAction=function(m){const p=NET.P.get(m.i);if(m.k=='it'&&p){const near=(x,z,r)=>Math.hypot(p.tx-x,p.tz-z)<(r||3);
   if(m.o=='pick'){const t=ITM[+m.it];if(t&&near(t.x,t.z))itPickH(t.i,m.i)}

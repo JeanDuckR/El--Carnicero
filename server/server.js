@@ -4,6 +4,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const VER = 5, MAXP = 4, MAX_ROOMS = 300;
+const crearCuentas = require('./cuentas.js');
 
 function lanIPs() {
   try { const out = []; for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address); return out; }
@@ -18,10 +19,12 @@ function startServer(opts = {}) {
     page = Buffer.from(html); pageGz = zlib.gzipSync(page, { level: 9 });
   } catch (e) { log('Aviso: no encontre index.html junto a server.js; el juego no se podra abrir desde este servidor.'); }
 
+  const cuentas = crearCuentas({ quiet: opts.quiet, dir: opts.cuentasDir, correo: opts.correo }); // cuentas y progreso guardado (ver cuentas.js)
   const rooms = new Map();
   let nextId = 1;
   const server = http.createServer((req, res) => {
     const u = (req.url || '/').split('?')[0];
+    if (cuentas.handle(req, res, u)) return;
     if (u === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); res.end('ok'); return; }
     if (u === '/estado') { res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ salas: rooms.size, conexiones: wss.clients.size, version: VER })); return; }
     if ((u === '/' || u === '/index.html') && page) {
@@ -99,7 +102,7 @@ function startServer(opts = {}) {
     const maxTries = opts.tryPorts || 1;
     const onErr = e => { if (e.code === 'EADDRINUSE' && ++tries < maxTries) { port++; server.listen(port, '0.0.0.0'); } else { clearInterval(iv); reject(e); } };
     server.on('error', onErr);
-    server.once('listening', () => { server.off('error', onErr); resolve({ port, ips: lanIPs(), close: () => { clearInterval(iv); wss.close(); server.close(); } }); });
+    server.once('listening', () => { server.off('error', onErr); resolve({ port, ips: lanIPs(), close: () => { clearInterval(iv); cuentas.cerrar(); wss.close(); server.close(); } }); });
     server.listen(port, '0.0.0.0');
   });
 }

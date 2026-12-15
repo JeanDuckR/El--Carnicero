@@ -1,28 +1,378 @@
-﻿{"clips": [
- {"_": "Nota 0 'Turno de noche' - Zahir Robinson (capataz)",
-  "src": "g9.ogg", "nota": 0, "port": "capataz"},
- {"_": "Nota 6 'Orden del capataz' - Zahir Robinson",
-  "src": "g8.ogg", "nota": 6, "port": "capataz"},
- {"_": "Nota 9 'Nota quemada' - Zahir Robinson",
-  "src": "g7.ogg", "nota": 9, "port": "capataz"},
- {"_": "Nota 1 'Memorandum interno' - Alonso Menz. Se corta despues de 'gerente general' (despues leyo las indicaciones de actuacion).",
-  "src": "g4.ogg", "keep": [[0, 20.6]], "nota": 1, "port": "menz"},
- {"_": "Nota 13 'Correo a los inversionistas' - Alonso Menz. Dijo 'capataz Valentino Torres': se reemplaza por 'Zahir Robinson' de su toma corregida (g2).",
-  "parts": [["g3.ogg", 0, 11.06], ["g2.ogg", 1.5, 3.95], ["g3.ogg", 12.16, 23]], "nota": 13, "port": "menz"},
- {"_": "Nota 14 'CONFIDENCIAL: Proyecto Fiebre' - Alonso Menz",
-  "src": "g1.ogg", "nota": 14, "port": "menz"},
- {"_": "Nota 10 'Diario del 47: noche 1' - Javier Simpape (en el video; falta la primera frase 'Otra vez el turno de noche')",
-  "src": "g10.mp4", "keep": [[7.0, 25.0]], "nota": 10, "port": "javier"},
- {"_": "Nota 11 'Diario del 47: noche 9' - Javier Simpape",
-  "src": "g10.mp4", "keep": [[28.4, 43.9]], "nota": 11, "port": "javier"},
- {"_": "Nota 12 'Diario del 47: ultima noche' - Javier Simpape (se usa la segunda toma; la primera se corto)",
-  "src": "g10.mp4", "keep": [[65.8, 82.2]], "nota": 12, "port": "javier"},
- {"_": "Nota 8 'Registro de camaras' - Benjamin Perez (video; la voz empieza en 5,2 s)",
-  "src": "g11.mp4", "keep": [[4.9, 20.9]], "nota": 8, "port": "dante"},
- {"_": "Nota 16 'Unidades especiales' - Alonso Pezuna",
-  "src": "g12.ogg", "nota": 16, "port": "julio"},
- {"_": "Capataz al aparecer en el patio: 'Creiste que te ibas a ir, cuarenta y siete? Esta fabrica es mia.'",
-  "src": "g6.ogg", "linea": "jefe_intro"},
- {"_": "Capataz al morir: 'La fabrica... nunca... se detiene.'",
-  "src": "g5.ogg", "linea": "jefe_muere"}
-]}
+{
+ "clips": [
+  {
+   "_": "Nota 0 'Turno de noche' - Zahir Robinson (capataz)",
+   "src": "g9.ogg",
+   "nota": 0,
+   "port": "capataz"
+  },
+  {
+   "_": "Nota 6 'Orden del capataz' - Zahir Robinson",
+   "src": "g8.ogg",
+   "nota": 6,
+   "port": "capataz"
+  },
+  {
+   "_": "Nota 9 'Nota quemada' - Zahir Robinson",
+   "src": "g7.ogg",
+   "nota": 9,
+   "port": "capataz"
+  },
+  {
+   "_": "Nota 1 'Memorandum interno' - Alonso Menz. Se corta despues de 'gerente general' (despues leyo las indicaciones de actuacion).",
+   "src": "g4.ogg",
+   "keep": [
+    [
+     0,
+     20.6
+    ]
+   ],
+   "nota": 1,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 13 'Correo a los inversionistas' - Alonso Menz. Dijo 'capataz Valentino Torres': se reemplaza por 'Zahir Robinson' de su toma corregida (g2).",
+   "parts": [
+    [
+     "g3.ogg",
+     0,
+     11.06
+    ],
+    [
+     "g2.ogg",
+     1.5,
+     3.95
+    ],
+    [
+     "g3.ogg",
+     12.16,
+     23
+    ]
+   ],
+   "nota": 13,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 14 'CONFIDENCIAL: Proyecto Fiebre' - Alonso Menz",
+   "src": "g1.ogg",
+   "nota": 14,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 10 'Diario del 47: noche 1' - Javier Simpape (video; 'Otra vez el turno de noche' empieza en 7,25 s)",
+   "src": "g10.mp4",
+   "keep": [
+    [
+     7.0,
+     25.0
+    ]
+   ],
+   "nota": 10,
+   "port": "javier"
+  },
+  {
+   "_": "Nota 11 'Diario del 47: noche 9' - Javier Simpape",
+   "src": "g10.mp4",
+   "keep": [
+    [
+     28.4,
+     43.9
+    ]
+   ],
+   "nota": 11,
+   "port": "javier"
+  },
+  {
+   "_": "Nota 12 'Diario del 47: ultima noche' - Javier Simpape (se usa la segunda toma; la primera se corto)",
+   "src": "g10.mp4",
+   "keep": [
+    [
+     65.8,
+     82.2
+    ]
+   ],
+   "nota": 12,
+   "port": "javier"
+  },
+  {
+   "_": "Nota 8 'Registro de camaras' - Benjamin Perez (video; la voz empieza en 5,2 s)",
+   "src": "g11.mp4",
+   "keep": [
+    [
+     4.9,
+     20.9
+    ]
+   ],
+   "nota": 8,
+   "port": "dante"
+  },
+  {
+   "_": "Nota 16 'Unidades especiales' - Alonso Pezuna",
+   "src": "g12.ogg",
+   "nota": 16,
+   "port": "julio"
+  },
+  {
+   "_": "Capataz al aparecer en el patio: 'Creiste que te ibas a ir, cuarenta y siete? Esta fabrica es mia.'",
+   "src": "g6.ogg",
+   "linea": "jefe_intro",
+   "preset": "jefe"
+  },
+  {
+   "_": "Capataz al morir: 'La fabrica... nunca... se detiene.'",
+   "src": "g5.ogg",
+   "linea": "jefe_muere",
+   "preset": "jefe"
+  },
+  {
+   "_": "N3 'Aviso: atico clausurado' - Valentino Torres",
+   "src": "g13.ogg",
+   "nota": "N3",
+   "port": "tecnico"
+  },
+  {
+   "_": "N4 'Inundacion en la Camara de pruebas' - Valentino Torres",
+   "src": "g14.ogg",
+   "nota": "N4",
+   "port": "tecnico"
+  },
+  {
+   "_": "N12 'Dosificacion' - Valentino Torres",
+   "src": "g15.ogg",
+   "nota": "N12",
+   "port": "tecnico"
+  },
+  {
+   "_": "Hoja clavada con un cuchillo en el atico (b2Note) - Gaspar Kerrol",
+   "src": "g16.ogg",
+   "nota": "b2",
+   "port": "gaspar"
+  },
+  {
+   "_": "Gaspar al despertar en el atico: 'Llegaste, cerdo. Mataste a todos los que confiaron en ti. Ahora te toca a ti.'",
+   "src": "g17.ogg",
+   "linea": "lider_llega",
+   "preset": "lider"
+  },
+  {
+   "_": "Gaspar a media vida: 'Te abrimos la puerta de las jaulas... y nos encerraste en una peor.'",
+   "src": "g18.ogg",
+   "linea": "lider_50",
+   "preset": "lider"
+  },
+  {
+   "_": "Gaspar cuando muere el escritor: 'Kimey Pinto! No... no, no, no.'",
+   "src": "g19.ogg",
+   "linea": "lider_kimey",
+   "preset": "lider"
+  },
+  {
+   "_": "Gaspar al morir: 'Al menos... nosotros morimos con nombre.'",
+   "src": "g20.ogg",
+   "linea": "lider_muere",
+   "preset": "lider"
+  },
+  {
+   "_": "Nota 2 'Diario de un prisionero' (dia 12) - Kimey Pinto (antes en v14.js)",
+   "src": "g23.mp4",
+   "keep": [
+    [
+     6.0,
+     44.4
+    ]
+   ],
+   "nota": 2,
+   "port": "kimey"
+  },
+  {
+   "_": "Nota 4 'Papel en la cinta' - Kimey Pinto (termina con 'K.P.'; despues repite la ultima frase)",
+   "src": "g22.mp4",
+   "keep": [
+    [
+     2.2,
+     20.9
+    ]
+   ],
+   "nota": 4,
+   "port": "kimey"
+  },
+  {
+   "_": "Nota 23 'Dia 30' - Kimey Pinto (despues lee las indicaciones de actuacion)",
+   "src": "g24.mp4",
+   "keep": [
+    [
+     7.4,
+     34.3
+    ]
+   ],
+   "nota": 23,
+   "port": "kimey"
+  },
+  {
+   "_": "Nota 7 'Rayado en la pared de la celda' - Gaspar Kerrol (sin el titulo)",
+   "src": "g21.mp4",
+   "keep": [
+    [
+     5.0,
+     13.6
+    ]
+   ],
+   "nota": 7,
+   "port": "gaspar"
+  },
+  {
+   "_": "Nota 21 'Plan de fuga' - Gaspar Kerrol (sin el titulo)",
+   "src": "g21.mp4",
+   "keep": [
+    [
+     24.7,
+     42.4
+    ]
+   ],
+   "nota": 21,
+   "port": "gaspar"
+  },
+  {
+   "_": "Nota 22 'Ultimo mensaje' - Gaspar Kerrol (sin el titulo)",
+   "src": "g21.mp4",
+   "keep": [
+    [
+     55.3,
+     66.5
+    ]
+   ],
+   "nota": 22,
+   "port": "gaspar"
+  },
+  {
+   "_": "Nota 3 'Aviso de mantenimiento' - Valentino Torres",
+   "src": "g25.ogg",
+   "nota": 3,
+   "port": "tecnico"
+  },
+  {
+   "_": "Nota 19 'Bitacora de calderas' - Valentino Torres",
+   "src": "g26.ogg",
+   "nota": 19,
+   "port": "tecnico"
+  },
+  {
+   "_": "Nota 20 'Manual del porton' - Valentino Torres",
+   "src": "g27.ogg",
+   "nota": 20,
+   "port": "tecnico"
+  },
+  {
+   "_": "Capataz en la cinematica de llegada: 'Nadie sale (de aqui) sin mi permiso.'",
+   "src": "g28.ogg",
+   "linea": "jefe_nadie",
+   "preset": "jefe"
+  },
+  {
+   "_": "Capataz al llamar refuerzos (bossSummon): 'Ja! Muchachos! Encarguense del cuarenta y siete!'",
+   "src": "g29.ogg",
+   "linea": "jefe_muchachos",
+   "preset": "jefe"
+  },
+  {
+   "_": "Nota 24 'Memo de gerencia' - Alonso Menz",
+   "src": "g30.ogg",
+   "nota": 24,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 28 'Registro de pruebas' - Alonso Menz",
+   "src": "g31.ogg",
+   "nota": 28,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 30 'Proyecto Fiebre: informe final' - Alonso Menz",
+   "src": "g32.ogg",
+   "nota": 30,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 31 'Menu de gala' - Alonso Menz",
+   "src": "g33.ogg",
+   "nota": 31,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 35 'Diario del gerente' - Alonso Menz",
+   "src": "g34.ogg",
+   "nota": 35,
+   "port": "menz"
+  },
+  {
+   "_": "Nota 5 'Inventario frio' - Alonso Pezuna",
+   "src": "g35.ogg",
+   "nota": 5,
+   "port": "julio"
+  },
+  {
+   "_": "Nota 15 'Libro de cuentas' - Alonso Pezuna",
+   "src": "g36.ogg",
+   "nota": 15,
+   "port": "julio"
+  },
+  {
+   "_": "Nota 33 'Registro de la morgue' - Alonso Pezuna",
+   "src": "g37.ogg",
+   "nota": 33,
+   "port": "julio"
+  },
+  {
+   "_": "Nota 17 'Registro: noche del corte' - Benjamin Perez (video negro g38; '00:12' leido como 'doce con doce')",
+   "src": "g38.mp4",
+   "keep": [
+    [
+     44.4,
+     60.8
+    ]
+   ],
+   "nota": 17,
+   "port": "dante"
+  },
+  {
+   "_": "Nota 18 'Cinta escondida' - Benjamin Perez (video g38)",
+   "src": "g38.mp4",
+   "keep": [
+    [
+     61.4,
+     81.3
+    ]
+   ],
+   "nota": 18,
+   "port": "dante"
+  },
+  {
+   "_": "Nota 29 'Protocolo F-7' - Benjamin Perez (video g38)",
+   "src": "g38.mp4",
+   "keep": [
+    [
+     82.2,
+     97.9
+    ]
+   ],
+   "nota": 29,
+   "port": "dante"
+  },
+  {
+   "_": "Nota 36 'Puerta del patio' - Benjamin Perez (video g38, segunda toma completa; se saca el 'las llaves' repetido)",
+   "src": "g38.mp4",
+   "keep": [
+    [
+     136.9,
+     147.8
+    ],
+    [
+     149.05,
+     157.6
+    ]
+   ],
+   "nota": 36,
+   "port": "dante"
+  }
+ ]
+}

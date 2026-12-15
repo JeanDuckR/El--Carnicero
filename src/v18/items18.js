@@ -86,7 +86,7 @@ function wallRead18(){S.codeSeen=1;openUI('<div class="paper" style="background:
 /* ---------- escaleras ---------- */
 function stairGo18(s,m){const ox=S.x,oz=S.z;tp(s.tx,s.tz,m);setTimeout(()=>{yaw=s.yaw;if(NET.role!='client')(S.al||[]).forEach((a,i)=>{if(Math.hypot(a.x-ox,a.z-oz)<9){const ang=i*1.3;for(let r=.8;r<2;r+=.2){const x=s.tx+Math.cos(ang)*r,z=s.tz+Math.sin(ang)*r;if(!hit(x,z,.3)){a.x=x;a.z=z;if(a.m)a.m.position.set(x,0,z);break}}}})},390)}
 /* ---------- interacción ---------- */
-const _ni18=nearInter;nearInter=function(){let b=_ni18();if(S.down)return b;let bd=b?Math.hypot(S.x-b.x,S.z-b.z):1e9;const c=[],cl=NET.role=='client',me=LID();
+const _ni18=nearInter;nearInter=function(){let b=_ni18();if(S.down)return b;let bd=b?Math.hypot(S.x-b.x,S.z-b.z)+lk22(b.x,b.z):1e9;const c=[],cl=NET.role=='client',me=LID();
  const ST=W18.STAIRS;
  if(S.gen)c.push({x:ST[0].x,z:ST[0].z,r:ST[0].r,l:'Subir a la gerencia',f:()=>stairGo18(ST[0],'Segundo piso: la gerencia. Alfombras, papel tapiz... y olor a sangre vieja.')});
  c.push({x:ST[1].x,z:ST[1].z,r:ST[1].r,l:'Bajar a la planta baja',f:()=>stairGo18(ST[1],'Vuelves al Pasillo oeste.')});
@@ -101,7 +101,7 @@ const _ni18=nearInter;nearInter=function(){let b=_ni18();if(S.down)return b;let 
  {const f=W18.BF.find(q=>q[0]=='panel');c.push({x:f[1]-.5,z:f[2]+f[4]/2,r:1.2,l:'Revisar la bomba',f:()=>{const n=[0,1,2].filter(j=>S.valv&(1<<j)).length;say(S.drain>=1?'La bomba terminó: el pasillo está seco.':S.drain>0?'La bomba está drenando el pasillo ('+Math.round(S.drain*100)+'%).':'Bomba de drenaje. Válvulas abiertas: '+n+'/3. Energía: '+(S.gen?'sí':'no')+'.',320)}})}
  if(S.drain<1)c.push({x:44.25,z:16.2,r:1.4,l:'Agua electrificada',f:()=>say('Un cable pelado cuelga dentro del agua. Si la tocas, te fríes. Hay que drenar el pasillo desde la planta de agua.',360)});
  c.push({x:W18.WRITING[0],z:W18.WRITING[1]+.9,r:1.8,l:'Leer la pared',f:wallRead18});
- for(const o of c){const d=Math.hypot(S.x-o.x,S.z-o.z);if(d<o.r&&d<bd){bd=d;b=o}}return b};
+ for(const o of c){const d=(Math.hypot(S.x-o.x,S.z-o.z)+lk22(o.x,o.z));if(d<o.r&&d<bd){bd=d;b=o}}return b};
 /* ---------- validación en el anfitrión ---------- */
 const _na18=netAction;netAction=function(m){const p=NET.P.get(m.i);if(m.k=='it'&&p){const near=(x,z,r)=>Math.hypot(p.tx-x,p.tz-z)<(r||3);
   if(m.o=='drop'){const t=ITM[+m.it];if(t&&t.h===m.i&&near(+m.x||0,+m.z||0))itThrowH(t,m.i,p.tx,p.tz,+m.fx||0,+m.fz||0);return}

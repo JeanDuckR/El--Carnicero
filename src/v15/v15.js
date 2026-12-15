@@ -1,13 +1,14 @@
 /* ===================== v15: gráficos PBR, sombras suaves, partículas y optimización ===================== */
 /* --- Funciones "izadas": se usan también durante la carga (antes de que se ejecute este bloque),
        por eso solo usan funciones y cachés propias, nunca constantes declaradas aquí abajo. --- */
-function pbrHeight(src,kind){const w=src.width,h=src.height,[c,k]=cv(w,h);k.drawImage(src,0,0);const d=k.getImageData(0,0,w,h),p=d.data;
- for(let i=0;i<p.length;i+=4){let l=p[i]*.3+p[i+1]*.59+p[i+2]*.11;const rr=p[i]>p[i+1]*1.25&&p[i]>p[i+2]*1.4;if((kind=='rust'||kind=='barrel'||kind=='pipe')&&rr)l=l*.5+110;else if(kind=='meat')l=255-l*.7;p[i]=p[i+1]=p[i+2]=l}k.putImageData(d,0,0);return c}
-function pbrRough(src,kind){const w=src.width,h=src.height,[c,k]=cv(w,h);k.drawImage(src,0,0);const d=k.getImageData(0,0,w,h),p=d.data;
- for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],l=(r*.3+g*.59+b*.11)/255,rr=r>g*1.25&&r>b*1.4,y=((i>>2)/w|0)/h;let v;
-  if(kind=='rust'||kind=='pipe')v=rr?.95:.42+(1-l)*.3;else if(kind=='barrel')v=rr?.92:.34+(1-l)*.15;else if(kind=='meat')v=.22+l*.3;else if(kind=='wood')v=.7+(1-l)*.25;
-  else if(kind=='blade'||kind=='steel')v=.2+(1-l)*.35;else if(kind=='rubber')v=.9;else if(kind=='paint')v=rr?.9:.48+(1-l)*.2;
-  else if(kind=='wall'){if(r>g*1.7&&r>60)v=.18;else if(y>.58)v=l>.42?.3:.85;else v=.9+(1-l)*.08}else v=.8;
+/* v24: los mapas de rugosidad y relieve se calculan a media resolución (4 veces menos píxeles; en pantalla no se nota) */
+function pbrHeight(src,kind){const w=Math.max(8,src.width>>1),h=Math.max(8,src.height>>1),[c,k]=cv(w,h);k.drawImage(src,0,0,w,h);const d=k.getImageData(0,0,w,h),p=d.data,ru=kind=='rust'||kind=='barrel'||kind=='pipe',me=kind=='meat';
+ for(let i=0;i<p.length;i+=4){const r=p[i];let l=r*.3+p[i+1]*.59+p[i+2]*.11;if(ru){if(r>p[i+1]*1.25&&r>p[i+2]*1.4)l=l*.5+110}else if(me)l=255-l*.7;p[i]=p[i+1]=p[i+2]=l}k.putImageData(d,0,0);return c}
+function pbrRough(src,kind){const w=Math.max(8,src.width>>1),h=Math.max(8,src.height>>1),[c,k]=cv(w,h);k.drawImage(src,0,0,w,h);const d=k.getImageData(0,0,w,h),p=d.data,
+ K=kind=='rust'||kind=='pipe'?1:kind=='barrel'?2:kind=='meat'?3:kind=='wood'?4:kind=='blade'||kind=='steel'?5:kind=='rubber'?6:kind=='paint'?7:kind=='wall'?8:0;
+ for(let i=0;i<p.length;i+=4){const r=p[i],g=p[i+1],b=p[i+2],l=(r*.3+g*.59+b*.11)/255,rr=r>g*1.25&&r>b*1.4;let v;
+  switch(K){case 1:v=rr?.95:.42+(1-l)*.3;break;case 2:v=rr?.92:.34+(1-l)*.15;break;case 3:v=.22+l*.3;break;case 4:v=.7+(1-l)*.25;break;case 5:v=.2+(1-l)*.35;break;case 6:v=.9;break;case 7:v=rr?.9:.48+(1-l)*.2;break;
+   case 8:if(r>g*1.7&&r>60)v=.18;else if(((i>>2)/w|0)/h>.58)v=l>.42?.3:.85;else v=.9+(1-l)*.08;break;default:v=.8}
   v=Math.max(.04,Math.min(1,v))*255;p[i]=p[i+1]=p[i+2]=v}k.putImageData(d,0,0);return c}
 function pbrMaps(src){const o={};for(const k in src){const c=src[k];o[k]={b:PERF?null:toTex(pbrHeight(c,k)),r:PERF?null:toTex(pbrRough(c,k))}}return o}
 function steelCanvas(){const s=PERF?128:256,[c,k]=cv(s);k.fillStyle='#8a8f95';k.fillRect(0,0,s,s);for(let i=0;i<s*3;i++){const a=Math.random()*.08;k.fillStyle=Math.random()<.5?'rgba(255,255,255,'+a+')':'rgba(0,0,0,'+a+')';k.fillRect(0,Math.random()*s,s,1)}

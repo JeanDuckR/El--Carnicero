@@ -4,12 +4,13 @@ import os
 W=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')+os.sep;errs=[]
 def log(*a):print(*a,flush=True)
 with sync_playwright() as p:
-    b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'])
+    try: b = p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'])
+    except Exception: b = p.chromium.launch(channel='msedge', args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'])  # sin el Chromium de Playwright: usar Edge
     ctx=b.new_context(viewport={'width':640,'height':360});ctx.add_init_script("try{localStorage.setItem('mat3d',JSON.stringify({res:.3,fps:20,autores:false,shadows:false}))}catch(e){};window.AudioContext=undefined;window.webkitAudioContext=undefined;")
     pg=ctx.new_page();pg.on('pageerror',lambda e:errs.append('PAGEERR '+str(e)));pg.on('console',lambda m:errs.append(m.type+': '+m.text) if m.type in('error',) else None);pg.on('crash',lambda _p:log('CRASH'))
     pg.goto('file://'+W+'dist/game_standalone.html',wait_until='load',timeout=300000);pg.wait_for_function("typeof S!=='undefined'&&S&&S.st=='title'",timeout=300000)
     pg.evaluate("R.render=function(){}")
-    pg.click('button[data-mm=play]');pg.click('button[data-mm="d:normal"]');pg.wait_for_function("S.st=='play'",timeout=30000);pg.evaluate("if(typeof MG21!='undefined')MG21.auto=1;0")
+    pg.click('button[data-mm=play]');pg.click('button[data-mm="d:normal"]');pg.wait_for_function("S.st=='play'",timeout=30000);pg.evaluate("if(typeof MG21!='undefined')MG21.auto=1;if(typeof FX22!='undefined')FX22.nolook=1;0")
     pg.evaluate("S.inv=1e9;S.hp=S.mhp=999;window.__near=function(x,z,r){for(let rr=.15;rr<=(r||1.25);rr+=.05)for(let a=0;a<6.28;a+=.25){const px=x+Math.cos(a)*rr,pz=z+Math.sin(a)*rr;if(!hit(px,pz,.31)){S.x=px;S.z=pz;return [px,pz]}}return null};0")
     def nap(t):pg.wait_for_timeout(int(t*1000))
     def go(x,z,t=.5):pg.evaluate(f"S.x={x};S.z={z}");nap(t)

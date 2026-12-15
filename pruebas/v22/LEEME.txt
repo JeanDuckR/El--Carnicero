@@ -1,0 +1,26 @@
+Pruebas de la v22 (Playwright con Microsoft Edge y SwiftShader). Correrlas después de "python tools/build.py".
+Las capturas quedan en dist/capturas_v22/ (o en la carpeta que se pase como primer argumento).
+
+  python pruebas/v22/rincon.py          hueco detrás del cuadro del gerente, cuarto escondido, carteles, etapas del susto,
+                                        borrado del progreso y modo pajero (usa RC22.need=5 y RC22.noQuit=1)
+  python pruebas/v22/susto.py           el susto completo cuadro por cuadro y la vuelta al menú
+  python pruebas/v22/logros_tryhard.py  completar todos los logros en modo pajero: quedan solo los 2 secretos y aparece el botón
+  python pruebas/v22/coop_pajero.py     etiqueta "PAJERO" en co-op y daño extra del cliente (levanta el servidor en el puerto 8098,
+                                        copia el juego a server/index.html y lo borra al terminar; necesita "cd server && npm install")
+  python pruebas/v22/jefes.py           capataz (cuchillas, combos, golpe al suelo, furia), líder (molotov y fuego),
+                                        escritor (segunda fase y tinta) y que los jefes del ático se vayan con 4 humanos liberados.
+                                        "python pruebas/v22/jefes.py sincapataz" se salta al capataz.
+  python pruebas/v22/personajes.py      mareo, reacción al golpe, parpadeo y mirada de los enemigos
+  python pruebas/v22/entrada.py         logo del menú, el demonio del susto de los cuadros (poses y cuadros a tiempo fijo),
+                                        el cuadro del gerente: mirarlo, susto, se cae, "Trepar por el hueco", entrar y volver
+  python pruebas/v22/tienda_avatar.py   precios por dificultad, tienda nueva (también en pantalla angosta) y poses de un
+                                        compañero en línea (agachado, tajos, mazo, pistola, escopeta) sin servidor
+  python pruebas/v22/fisica.py          paredes: golpes, disparos y balas a través del portón, jefe intocable fuera del mapa y en
+                                        cinemáticas, tarjeta dentro del patio, empujones, enemigo atrapado, mirar la nota, espejo
+  python pruebas/v22/optim.py           optimizaciones de la v24: personajes iguales con y sin caché, matrices iguales a las de three.js, HUD con
+                                        el retraso de 3 cuadros, shaders calentados (sin programas nuevos al recorrer el mapa)
+  python pruebas/v22/sala_dificultad.py sala secreta solo en Difícil/Pesadilla (en Fácil y Normal: cuadro normal y hueco tapiado)
+  python pruebas/v22/cuenta.py          pestaña Cuenta con el servidor de verdad (puerto 8096; copia el juego a server/index.html y lo borra):
+                                        crear cuenta, dos aparatos, unión, conflicto 409, borrado que se propaga, código de respaldo,
+                                        sesión vencida, servidor caído, cambio de contraseña y borrado de cuenta
+  node pruebas/v22/cuentas_servidor.js  solo el servidor de cuentas (puerto 8097, carpeta temporal): registro, sesiones, límites, 409

@@ -7,7 +7,8 @@ time.sleep(1.2);errs={}
 def log(*a): print(*a,flush=True)
 try:
   with sync_playwright() as p:
-    b=p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'])
+    try: b = p.chromium.launch(args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'])
+    except Exception: b = p.chromium.launch(channel='msedge', args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio'])  # sin el Chromium de Playwright: usar Edge
     def mk(k):
       ctx=b.new_context(viewport={'width':480,'height':270});errs[k]=[]
       ctx.add_init_script("window.AudioContext=undefined;window.webkitAudioContext=undefined;");ctx.add_init_script("try{localStorage.setItem('mat3d',JSON.stringify({res:.25,fps:15,autores:false,shadows:false}))}catch(e){}")
@@ -16,7 +17,7 @@ try:
     f=mk('host');f.click('button[data-mm=coop]');f.fill('#nName','Javi');f.click('button[data-co=create]');f.wait_for_function("NET.role=='host'",timeout=15000);code=f.evaluate("NET.code")
     a=mk('cli');a.click('button[data-mm=coop]');a.fill('#nName','Vale');a.fill('#nCode',code);a.click('button[data-co=join]');a.wait_for_function("NET.role=='client'",timeout=15000)
     f.click('button[data-co=start]');a.wait_for_function("S.st=='play'",timeout=30000);f.wait_for_function("S.st=='play'",timeout=30000)
-    for pg in (f,a):pg.evaluate("if(typeof MG21!='undefined')MG21.auto=1;S.inv=1e9;S.hp=S.mhp=999;window.__near=function(x,z,r){for(let rr=.15;rr<=(r||1.25);rr+=.05)for(let q=0;q<6.28;q+=.25){const px=x+Math.cos(q)*rr,pz=z+Math.sin(q)*rr;if(!hit(px,pz,.31)){S.x=px;S.z=pz;return [px,pz]}}return null};0")
+    for pg in (f,a):pg.evaluate("if(typeof MG21!='undefined')MG21.auto=1;if(typeof FX22!='undefined')FX22.nolook=1;S.inv=1e9;S.hp=S.mhp=999;window.__near=function(x,z,r){for(let rr=.15;rr<=(r||1.25);rr+=.05)for(let q=0;q<6.28;q+=.25){const px=x+Math.cos(q)*rr,pz=z+Math.sin(q)*rr;if(!hit(px,pz,.31)){S.x=px;S.z=pz;return [px,pz]}}return null};0")
     a.wait_for_timeout(2500)
     log('objetos host:',f.evaluate("ITM.map(t=>[t.h,+t.x.toFixed(1),+t.z.toFixed(1)]).join(' ')"))
     log('objetos cli :',a.evaluate("ITM.map(t=>[t.h,+t.x.toFixed(1),+t.z.toFixed(1)]).join(' ')"))
