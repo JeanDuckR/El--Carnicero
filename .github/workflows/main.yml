@@ -67,13 +67,13 @@ jobs:
           set -e
           if ! ls apps*.zip >/dev/null 2>&1; then
             Z=$(find . -iname 'subir-a-github*.zip' -not -path './.git/*' | head -1)
-            if [ -n "$Z" ]; then unzip -o -q "$Z" -d . ; fi
+            if [ -n "$Z" ]; then python -m zipfile -e "$Z" . ; fi
           fi
           A=$(find . -iname 'apps*.zip' -not -path './.git/*' | head -1)
           I=./index.html
           S=./server/server.js
           if [ -z "$A" ]; then echo "::error::Falta apps.zip en el repositorio."; ls -la; exit 1; fi
-          unzip -q -o "$A" -d build
+          python -m zipfile -e "$A" build
           cp "$I" build/pc/app/index.html
           if [ -n "$S" ]; then cp "$S" build/pc/app/server.js; fi
       - name: Compilar .exe
