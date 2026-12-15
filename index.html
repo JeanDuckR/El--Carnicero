@@ -910,7 +910,7 @@ try{const CapApp=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Pl
 /* ===== v13: patio exterior, jefe final, porton, lluvia ===== */
 const PFENCE=[[-0.1, 20, 0.2, 16.1], [29.9, 20, 0.2, 16.1], [-0.1, 35.9, 12.1, 0.2], [18, 35.9, 12.1, 0.2]],PTRUCKS=[[9.6, 23.5, 2.4, 7], [16.6, 24.5, 2.4, 7]],PCONTS=[[0.6, 29, 6.4, 2.4], [7.8, 32.2, 2.4, 3.4]],PPENS=[[19.5, 28, 1.4, 0.15], [22.1, 28, 1.4, 0.15], [19.5, 28, 0.15, 6.6], [19.5, 34.45, 4, 0.15], [23.35, 28, 0.15, 6.6]],PPOLES=[[16.9, 21.4], [5, 28.2], [26.8, 28], [11.2, 34.6], [18.8, 35.2]],PGATE=[12, 35.9, 6, 0.2],PBDOOR=[21, 22.2, 0.4, 1.6],PPANEL=[27.8, 34.6];
 const ROOFS=[[1,22,6,5],[21,20,8.6,6],[24,30.4,5.6,5.2]];
-if(!cfg.naddrO)cfg.naddrO='el-carnicero.onrender.com';
+if(!cfg.naddrO||cfg.naddrO==='el-carnicero.onrender.com')cfg.naddrO='el-carnicero-1.onrender.com';   /* el servicio nuevo de Render (con Upstash); quien tenía guardada la dirección vieja pasa a la nueva */
 WP.jefe={rng:1.7,dmg:20,cd:75,spd:.036,hp:28};WP0.jefe=JSON.parse(JSON.stringify(WP.jefe));setDiff(cfg.diff);
 PFENCE.concat(PTRUCKS,PCONTS,PPENS,PPOLES.map(p=>[p[0]-.15,p[1]-.15,.3,.3])).forEach(r=>walls.push(r));
 ROOMS.push(['Patio de carga',.2,20.2,29.6,15.6],['Oficina del capataz',1.4,22.4,5.2,4.2],['Barracón',21.4,20.2,7.8,5.4],['Torre de vigilancia',24.4,30.8,4.8,4.4],['Corrales',19.65,28.15,3.7,6.3]);
@@ -5196,7 +5196,7 @@ function cuRefresh22(){try{if(!menuOn20()||tab!='cta')return;const m=$('cuMsg'),
 async function cuInfo22(){const ahora=Date.now();if(CU22.info&&ahora-CU22.info.t<60000){cuRefresh22();return}if(CU22.infoBusy)return;CU22.infoBusy=1;cuRefresh22();
  try{const j=await cuFetch22('estado','GET',null,CU22.s&&CU22.s.srv||'',null,70000);CU22.info={t:ahora,ok:!!j.ok&&!!j.cuentas,dur:j.duradero!==false,mail:!!j.correo,http:j.http}}
  catch(e){CU22.info={t:ahora,ok:0,err:e.mensaje||'',http:e.http}}CU22.infoBusy=0;
- if(!!(CU22.info&&CU22.info.mail)!==!!CU22.mailShown&&menuOn20()&&tab=='cta'&&!CU22.busy){const u=($('cuU')||{}).value,p=($('cuP')||{}).value;buildMenu();if($('cuU')&&u!=null)$('cuU').value=u;if($('cuP')&&p!=null)$('cuP').value=p}
+ if(!!(CU22.info&&CU22.info.mail)!==!!CU22.mailShown&&menuOn20()&&tab=='cta'&&!CU22.busy){const keep={};document.querySelectorAll('#cuForm input[id],#cuForm textarea[id]').forEach(x=>{keep[x.id]=x.value});buildMenu();for(const id in keep){const x=$(id);if(x&&keep[id])x.value=keep[id]}}   /* no pierde lo que el jugador ya escribió */
  CU22.mailShown=!!(CU22.info&&CU22.info.mail);cuRefresh22()}
 function cuMailHTML22(s){if(!(CU22.info&&CU22.info.mail)&&!s.mail&&!s.pend)return '';
  return '<p class="cm">Correo: '+(s.mail?'<b>'+esc(s.mail)+'</b> (confirmado)':s.pend?'sin confirmar':'ninguno')+(CU22.form==0?' <button type="button" data-cu="mail" class="cuL">'+(s.mail?'Cambiar':'Poner correo')+'</button>'+(s.pend?' <button type="button" data-cu="cod" class="cuL">Escribir código</button>':''):'')+'</p>'}

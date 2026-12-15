@@ -90,7 +90,7 @@ function cuRefresh22(){try{if(!menuOn20()||tab!='cta')return;const m=$('cuMsg'),
 async function cuInfo22(){const ahora=Date.now();if(CU22.info&&ahora-CU22.info.t<60000){cuRefresh22();return}if(CU22.infoBusy)return;CU22.infoBusy=1;cuRefresh22();
  try{const j=await cuFetch22('estado','GET',null,CU22.s&&CU22.s.srv||'',null,70000);CU22.info={t:ahora,ok:!!j.ok&&!!j.cuentas,dur:j.duradero!==false,mail:!!j.correo,http:j.http}}
  catch(e){CU22.info={t:ahora,ok:0,err:e.mensaje||'',http:e.http}}CU22.infoBusy=0;
- if(!!(CU22.info&&CU22.info.mail)!==!!CU22.mailShown&&menuOn20()&&tab=='cta'&&!CU22.busy){const u=($('cuU')||{}).value,p=($('cuP')||{}).value;buildMenu();if($('cuU')&&u!=null)$('cuU').value=u;if($('cuP')&&p!=null)$('cuP').value=p}
+ if(!!(CU22.info&&CU22.info.mail)!==!!CU22.mailShown&&menuOn20()&&tab=='cta'&&!CU22.busy){const keep={};document.querySelectorAll('#cuForm input[id],#cuForm textarea[id]').forEach(x=>{keep[x.id]=x.value});buildMenu();for(const id in keep){const x=$(id);if(x&&keep[id])x.value=keep[id]}}   /* no pierde lo que el jugador ya escribió */
  CU22.mailShown=!!(CU22.info&&CU22.info.mail);cuRefresh22()}
 function cuMailHTML22(s){if(!(CU22.info&&CU22.info.mail)&&!s.mail&&!s.pend)return '';
  return '<p class="cm">Correo: '+(s.mail?'<b>'+esc(s.mail)+'</b> (confirmado)':s.pend?'sin confirmar':'ninguno')+(CU22.form==0?' <button type="button" data-cu="mail" class="cuL">'+(s.mail?'Cambiar':'Poner correo')+'</button>'+(s.pend?' <button type="button" data-cu="cod" class="cuL">Escribir código</button>':''):'')+'</p>'}

@@ -32,7 +32,7 @@ Para que no se pierdan hace falta una base de datos gratis en Upstash:
    - `UPSTASH_REDIS_REST_URL` = la URL
    - `UPSTASH_REDIS_REST_TOKEN` = el token
 5. Guarda. Render reinicia el servicio solo.
-6. Revisa abriendo `https://el-carnicero.onrender.com/api/cuenta/estado`: debe decir `"almacen":"upstash"` y `"duradero":true`. Entonces la pestaña Cuenta deja de mostrar el aviso naranja.
+6. Revisa abriendo `https://el-carnicero-1.onrender.com/api/cuenta/estado`: debe decir `"almacen":"upstash"` y `"duradero":true`. Entonces la pestaña Cuenta deja de mostrar el aviso naranja.
 
 El token es como una contraseña: va solo en Render, nunca en el código ni en GitHub.
 

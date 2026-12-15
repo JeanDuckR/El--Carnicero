@@ -1,7 +1,7 @@
 /* ===== v13: patio exterior, jefe final, porton, lluvia ===== */
 const PFENCE=[[-0.1, 20, 0.2, 16.1], [29.9, 20, 0.2, 16.1], [-0.1, 35.9, 12.1, 0.2], [18, 35.9, 12.1, 0.2]],PTRUCKS=[[9.6, 23.5, 2.4, 7], [16.6, 24.5, 2.4, 7]],PCONTS=[[0.6, 29, 6.4, 2.4], [7.8, 32.2, 2.4, 3.4]],PPENS=[[19.5, 28, 1.4, 0.15], [22.1, 28, 1.4, 0.15], [19.5, 28, 0.15, 6.6], [19.5, 34.45, 4, 0.15], [23.35, 28, 0.15, 6.6]],PPOLES=[[16.9, 21.4], [5, 28.2], [26.8, 28], [11.2, 34.6], [18.8, 35.2]],PGATE=[12, 35.9, 6, 0.2],PBDOOR=[21, 22.2, 0.4, 1.6],PPANEL=[27.8, 34.6];
 const ROOFS=[[1,22,6,5],[21,20,8.6,6],[24,30.4,5.6,5.2]];
-if(!cfg.naddrO)cfg.naddrO='el-carnicero.onrender.com';
+if(!cfg.naddrO||cfg.naddrO==='el-carnicero.onrender.com')cfg.naddrO='el-carnicero-1.onrender.com';   /* el servicio nuevo de Render (con Upstash); quien tenía guardada la dirección vieja pasa a la nueva */
 WP.jefe={rng:1.7,dmg:20,cd:75,spd:.036,hp:28};WP0.jefe=JSON.parse(JSON.stringify(WP.jefe));setDiff(cfg.diff);
 PFENCE.concat(PTRUCKS,PCONTS,PPENS,PPOLES.map(p=>[p[0]-.15,p[1]-.15,.3,.3])).forEach(r=>walls.push(r));
 ROOMS.push(['Patio de carga',.2,20.2,29.6,15.6],['Oficina del capataz',1.4,22.4,5.2,4.2],['Barracón',21.4,20.2,7.8,5.4],['Torre de vigilancia',24.4,30.8,4.8,4.4],['Corrales',19.65,28.15,3.7,6.3]);
