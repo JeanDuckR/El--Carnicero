@@ -1,6 +1,6 @@
 # El Carnicero — guía rápida para Claude Code
 
-Juego de terror en primera persona hecho con three.js r128, en un solo HTML. El jugador es el cerdo **Operario 47 (Javier Simpape)** dentro de "Carnicería La Matanza S.A.". El dueño del proyecto es **JeanDuckR** (habla español, no es programador: explicarle en palabras simples).
+**Nombre actual del juego: "Carne de Corral"** (antes "El Carnicero"; el repo, los identificadores internos como `carnicero_logros22`/`window.carnicero`, el `appId` y el final "El carnicero" del juego no cambian). Juego de terror en primera persona hecho con three.js r128, en un solo HTML. El jugador es el cerdo **Operario 47 (Javier Simpape)** dentro de "Carnicería La Matanza S.A.". El dueño del proyecto es **JeanDuckR** (habla español, no es programador: explicarle en palabras simples).
 
 Historia completa del proyecto, decisiones y pendientes: `docs/HISTORIAL.md` (leerlo solo si hace falta, es largo).
 

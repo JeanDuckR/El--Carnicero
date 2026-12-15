@@ -228,7 +228,7 @@ def main():
         fecha = '%d de %s de %d' % (hoy.day, MESES[hoy.month - 1], hoy.year)
         nfr = sum(len(v) for v in frases.values())
 
-        out = ['<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>El Carnicero — Guion de voces</title><style>%s</style></head><body>' % CSS]
+        out = ['<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Carne de Corral — Guion de voces</title><style>%s</style></head><body>' % CSS]
         out.append('<h1>EL CARNICERO</h1><p class="sub">Guion de voces</p><p class="fecha">%s · %d notas y %d frases</p>' % (fecha, len(notas), nfr))
         out.append('<p>Aquí están todas las notas del juego y las frases que dicen los personajes. Cada personaje tiene su sección: '
                    'primero lo que falta grabar y después lo que ya está grabado (eso no hace falta repetirlo).</p>')

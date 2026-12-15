@@ -70,7 +70,7 @@ function startServer(opts = {}) {
       if (m.t === 'ping') { send(ws, { t: 'pong', c: m.c }); return; }
       if (m.t === 'create' || m.t === 'join') {
         if (r) return;
-        if (m.v !== VER) { send(ws, { t: 'err', m: (m.v || 0) < VER ? 'Tu juego esta desactualizado. Descarga la version nueva de El Carnicero y vuelve a intentarlo.' : 'El servidor tiene una version vieja del juego. Avisa a quien lo administra.' }); return; }
+        if (m.v !== VER) { send(ws, { t: 'err', m: (m.v || 0) < VER ? 'Tu juego esta desactualizado. Descarga la version nueva de Carne de Corral y vuelve a intentarlo.' : 'El servidor tiene una version vieja del juego. Avisa a quien lo administra.' }); return; }
         if (m.t === 'create') {
           if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', m: 'El servidor esta lleno, intenta mas tarde.' }); return; }
           const room = { code: newCode(), host: ws, players: new Map(), started: false, diff: 'normal' };

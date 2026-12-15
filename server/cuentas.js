@@ -103,7 +103,7 @@ module.exports = function crearCuentas(opts = {}) {
   // correo (recuperar contrasena): Resend por HTTP si hay RESEND_API_KEY (MAIL_FROM = remitente); opts.correo(a, asunto, texto) para pruebas
   // CORREO_PRUEBA=<archivo>: en vez de mandar, anota cada correo (una linea JSON) en ese archivo; solo para pruebas locales
   const enviar = opts.correo || (env.CORREO_PRUEBA && !env.RENDER ? async (a, asunto, texto) => { require('fs').appendFileSync(env.CORREO_PRUEBA, JSON.stringify({ a, asunto, texto }) + '\n'); } : env.RESEND_API_KEY ? async (a, asunto, texto) => {
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM || 'El Carnicero <onboarding@resend.dev>', to: [a], subject: asunto, text: texto }), signal: AbortSignal.timeout(10000) });
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM || 'Carne de Corral <onboarding@resend.dev>', to: [a], subject: asunto, text: texto }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
   } : null);
   const mandar = async (a, asunto, texto) => { try { await enviar(a, asunto, texto); return true; } catch (e) { log('Cuentas: no se pudo enviar el correo (' + e.message + ')'); return false; } };
@@ -112,7 +112,7 @@ module.exports = function crearCuentas(opts = {}) {
   const sinCorreo = () => fail(503, 'correo', 'Este servidor todavía no puede enviar correos.');
   // deja un codigo pendiente para confirmar el correo "e" de esta cuenta y devuelve el texto del correo
   function pendiente(reg, e) { const c = codigo(); reg.pe = { e, h: sha(c + reg.k), t: Date.now() + CODIGO_MS, n: 0 }; return c; }
-  const mensajeConfirmar = (c) => 'Tu código para confirmar el correo en El Carnicero es: ' + c + '\n\nVale 15 minutos. Si no lo pediste, ignora este mensaje.';
+  const mensajeConfirmar = (c) => 'Tu código para confirmar el correo en Carne de Corral es: ' + c + '\n\nVale 15 minutos. Si no lo pediste, ignora este mensaje.';
   const estadoCorreo = reg => ({ correo: reg.ev ? reg.e : '', pend: !!(reg.pe && reg.pe.t > Date.now()) });
 
   // --- almacen con errores en espanol ---
@@ -213,7 +213,7 @@ module.exports = function crearCuentas(opts = {}) {
       const reg = { u, k, sal: sal.toString('hex'), h: h.toString('hex'), t0: Date.now(), rev: 0, datos: null, ts: Date.now(), ses: [s.ses] };
       const cod = e ? pendiente(reg, e) : '';
       await guardar('c:' + k, reg);
-      if (e) await mandar(e, 'Confirma tu correo - El Carnicero', mensajeConfirmar(cod));
+      if (e) await mandar(e, 'Confirma tu correo - Carne de Corral', mensajeConfirmar(cod));
       return { reg, token: k + '.' + s.sec };
     });
     log('Cuentas: cuenta nueva "' + u + '"');
@@ -293,7 +293,7 @@ module.exports = function crearCuentas(opts = {}) {
       if (!(await claveOk(reg, String(b.p == null ? '' : b.p).slice(0, 200)))) { contar('ip:' + ip); contar('u:' + reg.k); throw fail(401, 'clave', 'La contraseña no es correcta.'); }
       const dueno = await leer('m:' + e); if (dueno && dueno.k !== reg.k) throw fail(409, 'correo', 'Ese correo ya está en otra cuenta.');
       const c = pendiente(reg, e); marcar(); await guardar('c:' + reg.k, reg);
-      if (!(await mandar(e, 'Confirma tu correo - El Carnicero', mensajeConfirmar(c)))) throw fail(503, 'correo', 'No se pudo enviar el correo. Inténtalo en unos minutos.');
+      if (!(await mandar(e, 'Confirma tu correo - Carne de Corral', mensajeConfirmar(c)))) throw fail(503, 'correo', 'No se pudo enviar el correo. Inténtalo en unos minutos.');
     });
     resp(res, 200, { ok: true });
   }
@@ -319,7 +319,7 @@ module.exports = function crearCuentas(opts = {}) {
     if (m && m.k) await bloquear('c:' + m.k, async () => {
       const reg = await leer('c:' + m.k); if (!reg || !reg.ev || reg.e !== e) return;
       const c = codigo(); reg.rc = { h: sha(c + reg.k), t: Date.now() + CODIGO_MS, n: 0 }; await guardar('c:' + reg.k, reg);
-      await mandar(e, 'Recupera tu contraseña - El Carnicero', 'Tu código para crear una contraseña nueva en El Carnicero es: ' + c + '\n\nVale 15 minutos. Si no lo pediste, ignora este mensaje: tu contraseña sigue igual.');
+      await mandar(e, 'Recupera tu contraseña - Carne de Corral', 'Tu código para crear una contraseña nueva en Carne de Corral es: ' + c + '\n\nVale 15 minutos. Si no lo pediste, ignora este mensaje: tu contraseña sigue igual.');
     });
     resp(res, 200, { ok: true });
   }

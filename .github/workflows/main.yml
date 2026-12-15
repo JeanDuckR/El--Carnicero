@@ -47,11 +47,11 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/el-carnicero.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/carne-de-corral.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: el-carnicero.apk
+          path: carne-de-corral.apk
 
   windows:
     name: Version para PC (Windows)
@@ -88,8 +88,8 @@ jobs:
         with:
           name: windows
           path: |
-            build/pc/dist/El-Carnicero-Windows.exe
-            build/pc/dist/El-Carnicero-Windows.zip
+            build/pc/dist/Carne-de-Corral-Windows.exe
+            build/pc/dist/Carne-de-Corral-Windows.zip
 
   publicar:
     name: Publicar descargas
@@ -103,10 +103,10 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: El Carnicero v1.${{ github.run_number }}
+          name: Carne de Corral v1.${{ github.run_number }}
           body: |
-            - el-carnicero.apk: para celulares Android.
-            - El-Carnicero-Windows.exe: para PC, se abre directo sin instalar.
-            - El-Carnicero-Windows.zip: para PC, descomprime y abre "El Carnicero.exe".
+            - carne-de-corral.apk: para celulares Android.
+            - Carne-de-Corral-Windows.exe: para PC, se abre directo sin instalar.
+            - Carne-de-Corral-Windows.zip: para PC, descomprime y abre "Carne de Corral.exe".
           make_latest: true
           files: descargas/*
