@@ -59,9 +59,11 @@ with sync_playwright() as p:
     def matrices():
         return ev("""(()=>{
           const vis=[];(function w(o){if(!o.visible)return;vis.push(o);for(const c of o.children)w(c)})(scene);
-          umw22(scene,false);const A=vis.map(o=>o.matrixWorld.elements.slice());
+          umw22(scene,false);const A=vis.map(o=>o.matrixWorld.elements.slice()),BI=vis.map(o=>o.isSkinnedMesh?o.bindMatrixInverse.elements.slice():null);
           scene.updateMatrixWorld(true);let mal=0,ej='';for(let i=0;i<vis.length;i++){const e=vis[i].matrixWorld.elements;for(let k=0;k<16;k++)if(Math.abs(e[k]-A[i][k])>1e-5){mal++;ej=ej||(vis[i].type+':'+(vis[i].name||'')+':'+k);break}}
-          return {visibles:vis.length,total:(()=>{let n=0;scene.traverse(()=>n++);return n})(),mal,ej}})()""")
+          let sk=0,skmal=0;for(let i=0;i<vis.length;i++){const o=vis[i];if(o.isSkinnedMesh){sk++;const e=o.bindMatrixInverse.elements;for(let k=0;k<16;k++)if(Math.abs(e[k]-BI[i][k])>1e-5){skmal++;break}}}   /* three.js recalcula bindMatrixInverse en su updateMatrixWorld: si no, los personajes se dibujan corridos */
+          mal+=skmal;if(skmal)ej=ej||'SkinnedMesh bindMatrixInverse';
+          return {skinned:sk,visibles:vis.length,total:(()=>{let n=0;scene.traverse(()=>n++);return n})(),mal,ej}})()""")
     for (x, z) in [(3, 14.7), (15, 6.5), (25, 14), (12, 28), (60, 14)]:
         ev("S.x=%s;S.z=%s;keys.w=false;yaw+=1.3;0" % (x, z)); pg.wait_for_timeout(700)
         r = matrices()

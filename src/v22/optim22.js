@@ -15,7 +15,9 @@ const OPT24={cache:1,hud:1,umw:1,compileMs:0,progs:0,hits:0};
 /* ---- 1. matrices solo de lo visible ---- */
 scene.autoUpdate=false;
 function umw22(o,force){if(!o.visible)return;if(o.matrixAutoUpdate)o.updateMatrix();
- if(o.matrixWorldNeedsUpdate||force){if(o.parent===null)o.matrixWorld.copy(o.matrix);else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix);o.matrixWorldNeedsUpdate=false;force=true}
+ if(o.matrixWorldNeedsUpdate||force){if(o.parent===null)o.matrixWorld.copy(o.matrix);else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld,o.matrix);o.matrixWorldNeedsUpdate=false;force=true;
+  /* lo que three.js hace en su updateMatrixWorld y esta función se saltaba: sin esto los personajes con esqueleto se dibujan corridos (enemigos que "se teletransportan", sin reflejo en el espejo) */
+  if(o.isSkinnedMesh){if(o.bindMode==='attached')o.bindMatrixInverse.copy(o.matrixWorld).invert();else o.bindMatrixInverse.copy(o.bindMatrix).invert()}else if(o.isCamera)o.matrixWorldInverse.copy(o.matrixWorld).invert()}
  const c=o.children;for(let i=0,n=c.length;i<n;i++)umw22(c[i],force)}
 {const _rr=R.render;R.render=function(sc,c){if(sc===scene){if(OPT24.umw){if(!(F20.skip&&c===cam&&!R.getRenderTarget()&&!uiOpen))umw22(sc,false)}else sc.updateMatrixWorld()}
   const r=_rr.apply(this,arguments);if(OPT24.cm&&sc===scene&&R.info.render.frame>=OPT24.f0+12){OPT24.cm=0;compile24()}return r}}
