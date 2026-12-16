@@ -15,12 +15,17 @@ W, H = 400, 600
 
 # carteles del usuario: clave, imagen normal, recorte (izq, arriba, der, abajo) a 3:4, imagen maldita (ya es 3:4)
 USUARIO = [('roja', 'cartel_roja.jpg', (0, 30, 736, 1011), 'cartel_roja_maldita.jpg'),
-           ('rubia', 'cartel_rubia.jpg', (0, 20, 756, 1028), 'cartel_rubia_maldita.jpg')]
+           ('rubia', 'cartel_rubia.jpg', (0, 20, 756, 1028), 'cartel_rubia_maldita.jpg'),
+           ('verde', 'cartel_verde.jpg', None, 'cartel_verde_maldita.jpg'),     # ya son 3:4
+           ('azul', 'cartel_azul.jpg', None, 'cartel_azul_maldita.jpg')]        # 5:6: se aprieta un 10 % para no cortar el texto de la maldita
+# carteles horizontales (clave, normal, maldita, proporción ancho/alto): van sobre la rejilla de la pared sur. Las dos imágenes tienen
+# proporciones distintas (3:2 y 16:9): las dos se ajustan a la misma, con un estiramiento de ~9 %.
+HORIZ = [('casino', 'cartel_casino.jpg', 'cartel_casino_maldita.jpg', 1.64)]
 # orden de los 5 lugares del cuarto: pared norte (izq, centro, der), pared oeste, pared este
-ORDEN = ['luna', 'roja', 'rubia', 'mika', 'kuro']
+ORDEN = ['roja', 'verde', 'rubia', 'azul']   # pared norte (izq, centro, der) y pared oeste
 
 # personajes: pelo, ojos, piel, ropa, accesorio, fondo, texto
-PERS = [
+PERS_VIEJOS = [   # ilustraciones propias anteriores (luna, mika, kuro): ya no se usan en el juego; se dejan por si se quieren recuperar (poner PERS = PERS_VIEJOS)
     dict(k='luna', hair=('#c7d3ff', '#6f7fd6', '#3d4aa0'), eye=('#2a2a6a', '#8a6cff'), skin='#ffe3d6', outfit='conejo',
          acc='orejas_conejo', bg=('#2b1640', '#a0407a'), deco='luna', kana='ムーン', title='MOON BUNNY', sub='Club nocturno · solo esta noche', mouth='sonrisa'),
     dict(k='mika', hair=('#ffd1e6', '#ff7eb6', '#c2407e'), eye=('#5a1838', '#ff5c9a'), skin='#ffe6da', outfit='idol',
@@ -28,6 +33,7 @@ PERS = [
     dict(k='kuro', hair=('#6b5a7a', '#2c2238', '#120c18'), eye=('#5a0a0a', '#e8343c'), skin='#fbe0d6', outfit='neko',
          acc='orejas_gato', bg=('#140f22', '#6a2a7a'), deco='estrellas', kana='ネコ', title='NEKO NIGHT', sub='Edición limitada', mouth='colmillo'),
 ]
+PERS = []   # nada que dibujar a mano: todos los carteles son imágenes del usuario
 
 
 def esc(s):
@@ -309,11 +315,20 @@ def main():
             out[key] = 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
             if vista: im.save(os.path.join(vdir, key + '.png'))
             print(key, len(buf.getvalue()) // 1024, 'KB')
+    for k, fn, fm, asp in HORIZ:
+        for key, f in ((k, fn), (k + '_m', fm)):
+            im = Image.open(os.path.join(BASE, 'img', 'v22', f)).convert('RGB').resize((820, 500), Image.LANCZOS)
+            buf = io.BytesIO(); im.save(buf, 'JPEG', quality=80, optimize=True, progressive=True)
+            out[key] = 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
+            if vista: im.save(os.path.join(vdir, key + '.png'))
+            print(key, len(buf.getvalue()) // 1024, 'KB')
     js = ('/* ===== v22: carteles del rincón secreto (generado por tools/carteles22.py; no editar a mano) ===== */\n'
           'const CART22=' + json.dumps(out) + ';\n'
           'const CART22K=' + json.dumps(ORDEN) + ';\n'
           '/* proporción ancho/alto de los carteles que no son 2:3 */\n'
-          'const CART22A=' + json.dumps({k[0]: .75 for k in USUARIO}) + ';\n')
+          'const CART22A=' + json.dumps({k[0]: .75 for k in USUARIO}) + ';\n'
+          '/* carteles horizontales: clave -> proporción ancho/alto */\n'
+          'const CART22H=' + json.dumps({k[0]: k[3] for k in HORIZ}) + ';\n')
     open(os.path.join(BASE, 'src', 'v22', 'carteles22.js'), 'w', encoding='utf-8').write(js)
     print('carteles22.js:', len(js) // 1024, 'KB')
 

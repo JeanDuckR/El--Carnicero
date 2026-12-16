@@ -68,7 +68,7 @@ rep('for(let i=0;i<22;i++){const h=new THREE.Mesh(new THREE.CylinderGeometry(.14
 rep('scene.add(b,cd);return{x:a[0],z:a[1],col:a[2],bm:bm,ph:Math.random()*9,k:1}});','scene.add(b,cd);lampShade(a[0],a[1]);return{x:a[0],z:a[1],col:a[2],bm:bm,ph:Math.random()*9,k:1}});')
 rep('new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),roughness:.8}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m)}','signMat(c,col));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m)}')
 rep('if(hit(b.x,b.z,.02)||b.life<=0)b.dead=1;else if(bulHit(b))b.dead=1}','if(hit(b.x,b.z,.02)){b.dead=1;fxImpact(b.x-b.vx*.6,1.25,b.z-b.vz*.6)}else if(b.life<=0)b.dead=1;else if(bulHit(b))b.dead=1}')
-rep('while(_acc>=16.6&&_n<6){if(S.hs>0)','while(_acc>=16.6&&_n<6){_ipx=S.x;_ipz=S.z;if(S.hs>0)')
+rep('while(_acc>=16.6&&_n<8){if(S.hs>0)','while(_acc>=16.6&&_n<8){_ipx=S.x;_ipz=S.z;if(S.hs>0)')
 rep('cam.position.set(S.x+Math.sin(bt*.5)*.012*bb','cam.position.set(camIX()+Math.sin(bt*.5)*.012*bb')
 rep('(Math.random()-.5)*.06*shk,S.z);','(Math.random()-.5)*.06*shk,camIZ());')
 rep('hud();mirrorPass();drawMini();v7frame();v8frame();v11frame();R.render(scene,cam)}','hud();mirrorPass();if((_vf&1)==0)drawMini();v7frame();v8frame();v11frame();if(!(paused&&uiOpen)||(++_pzc%5)==0)R.render(scene,cam)}')
@@ -90,7 +90,7 @@ V18JS+='\n'+open(W+'v20/movil20.js',encoding='utf-8').read()
 # v21: animaciones, luces y shaders, espada carmesí, minijuegos, sala segura, jefes del ático, cinemáticas y cuadros con susto
 V18JS+='\n'+'\n'.join(open(W+'v21/'+f,encoding='utf-8').read() for f in ['anim21.js','luz21.js','espada21.js','mini21.js','segura21.js','jefes21.js','cine21.js','cuadros21.js'])
 # v22: música adaptable y efectos, logros, rincón escondido, modo pajero, jefes más duros, personajes
-V22=['musica22.js','cuadro22.js','logros22.js','carteles22.js','rincon22.js','pajero22.js','jefes22.js','personajes22.js','logo22.js','avatar22.js','tienda22.js','fisica22.js','cuenta22.js','optim22.js']
+V22=['musica22.js','cuadro22.js','logros22.js','carteles22.js','rincon22.js','pajero22.js','jefes22.js','personajes22.js','logo22.js','avatar22.js','tienda22.js','fisica22.js','cuenta22.js','endless24.js','salto24.js','armeria24.js','ropa25.js','arena25.js','optim22.js']
 V18JS+='\n'+'\n'.join(open(W+'v22/'+f,encoding='utf-8').read() for f in V22 if os.path.exists(W+'v22/'+f))
 # v22: la música MP3 vieja se reemplaza por la sintetizada (ahorra 2,8 MB)
 s=re.sub(r'(<script type="text/plain" id="mus">)[^<]*(</script>)',r'\1\2',s,count=1)
@@ -101,7 +101,14 @@ if '/*VOZ22:' in V18JS:
 rep("\ninit();applyGfx();buildMenu();tcOn();loop();","\n"+open(W+'v13/v13.js',encoding='utf-8').read()+'\n'+V14JS+'\n'+open(W+'v15/v15.js',encoding='utf-8').read()+'\n'+open(W+'v16/chars.js',encoding='utf-8').read()+'\n'+open(W+'v16/main.js',encoding='utf-8').read()+'\n'+open(W+'v16/ai.js',encoding='utf-8').read()+'\n'+open(W+'v16/boss.js',encoding='utf-8').read()+'\n'+open(W+'v17/portraits_v17.js',encoding='utf-8').read()+'\n'+V18JS+"\ninit();applyGfx();buildMenu();tcOn();loop();")
 
 rep("const NETV=3,","const NETV=4,")
-rep("const NETV=4,","const NETV=5,")
+rep("const NETV=4,","const NETV=6,")  # v25: Endless cooperativo
+# v25: Espacio salta (atacar queda en el clic), la cámara sube con el salto, las balas pasan sobre muebles bajos
+# y la armadura del Endless cambia la velocidad (salto24.js y armeria24.js)
+rep("if(S.st=='title')start();else atk()}","if(S.st=='title')start();else jump24()}")
+rep("Click/Espacio atacar","Click atacar · Espacio saltar")
+rep("S.cy+Math.abs(Math.sin(bt))*.045*bb","S.cy+jpCam24()+Math.abs(Math.sin(bt))*.045*bb")
+rep("if(hit(b.x,b.z,.02)){b.dead=1;fxImpact(","if(hitB24(b.x,b.z)){b.dead=1;fxImpact(")
+rep("sp=cfg.speed*(run?1.7:1)","sp=cfg.speed*(S.spm24||1)*(run?1.7:1)")
 rep("if(e.t!='jefe')faceUpd(e,dx,dz);else e.m.rotation.y=Math.atan2(dx,dz);if(e.t=='jefe'){bossUpd(e,T,d,W,dx,dz);","if(e.b2){boss2Upd(e,T,d,W,dx,dz);e.m.position.set(e.x,0,e.z);continue}if(e.t!='jefe')faceUpd(e,dx,dz);else e.m.rotation.y=Math.atan2(dx,dz);if(e.t=='jefe'){bossUpd(e,T,d,W,dx,dz);")
 rep("if(!S.yard&&S.z>20.6){S.yard=1;","if(!S.yard&&S.z>20.6&&S.x<30){S.yard=1;")
 rep("for(const p of NET.P.values())if(p.tz>20.6)ya=1;","for(const p of NET.P.values())if(p.tz>20.6&&p.tx<30)ya=1;")

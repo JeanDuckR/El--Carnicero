@@ -63,9 +63,9 @@ try{const R=mb21(4747),skip=/Patio|Corrales|Torre|INICIO/i,cand=[];
 const _cv21=new THREE.Vector3();let GZ21=null,_gzT=performance.now();
 function gaze21(){const now=performance.now(),dt=Math.min(.25,(now-_gzT)/1000);_gzT=now;GZ21=null;if(S.st!='play'||paused||CN21.on||CUT.on||!PNT21.length)return;
  cam.getWorldDirection(_cv21);const cx=cam.position.x,cy=cam.position.y,cz=cam.position.z;
- for(const p of PNT21){const dx=p.x-cx,dz=p.z-cz;if(Math.abs(dx)>3.6||Math.abs(dz)>3.6){if(p.gz){p.gz=0;if(!p.used)p.mat.emissive.setRGB(0,0,0)}continue}
-  let k=0;if(!p.used){const dy=Math.max(1.3,Math.min(2.1,cy))-cy,d=Math.hypot(dx,dy,dz);if(d<3.4&&(cx-p.x)*p.nx+(cz-p.z)*p.nz>.25&&(dx*_cv21.x+dy*_cv21.y+dz*_cv21.z)/d>.97&&los(cx,cz,p.x+p.nx*.3,p.z+p.nz*.3))k=1}
-  p.gz=k?p.gz+dt:Math.max(0,p.gz-dt*2);if(p.gz>=.8&&!p.used)GZ21=p;if(!p.used){const e=Math.min(1,p.gz/1.6);p.mat.emissive.setRGB(.22*e,.04*e,.03*e)}}}
+ for(const p of PNT21){const dx=p.x-cx,dz=p.z-cz;if(Math.abs(dx)>4.4||Math.abs(dz)>4.4){if(p.gz){p.gz=0;if(!p.used)p.mat.emissive.setRGB(0,0,0)}continue}
+  let k=0;if(!p.used){const dy=Math.max(1.3,Math.min(2.1,cy))-cy,d=Math.hypot(dx,dy,dz);if(d<4.2&&(cx-p.x)*p.nx+(cz-p.z)*p.nz>.25&&(dx*_cv21.x+dy*_cv21.y+dz*_cv21.z)/d>(d<1.9?.84:.93)&&los(cx,cz,p.x+p.nx*.3,p.z+p.nz*.3))k=1}
+  p.gz=k?p.gz+dt:Math.max(0,p.gz-dt*2);if(p.gz>=.5&&!p.used)GZ21=p;if(!p.used){const e=Math.min(1,p.gz/.9);p.mat.emissive.setRGB(.5*e,.2*e,.12*e)}}}
 const _v11f21q=v11frame;v11frame=function(){_v11f21q();try{gaze21()}catch(e){console.warn(e)}};
 /* mirando fijo un cuadro, el cuadro gana a la interacción de al lado (una terminal o una nota bajo el cuadro); al mirar a otro lado vuelve la de siempre */
 const _ni21q=nearInter;nearInter=function(){const p=GZ21;if(p&&!p.used&&S.st=='play')return{x:p.x,z:p.z,r:3,l:'Observar el cuadro de cerca',f:()=>scare21(p)};return _ni21q()};

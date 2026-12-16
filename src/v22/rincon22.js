@@ -33,11 +33,14 @@ function rcBuild22(){if(RC22.g)return;const g=RC22.g=new THREE.Group();g.name='r
  box(wx,h,.3,wm,cx,h/2,z0+.15);box(wx,h,.3,wm,cx,h/2,z1-.15);box(.3,h,wz,wm,x0+.15,h/2,cz);box(.3,h,wz,wm,x1-.15,h/2,cz);
  walls.push([x0,z0,wx,.3],[x0,z1-.3,wx,.3],[x0,z0,.3,wz],[x1-.3,z0,.3,wz]);
  /* carteles */
- const pos=[[105.4,z0+.31,0],[107,z0+.31,0],[108.6,z0+.31,0],[x0+.31,4.7,Math.PI/2],[x1-.31,4.7,-Math.PI/2]];
+ const pos=[[105.4,z0+.31,0],[107,z0+.31,0],[108.6,z0+.31,0],[x0+.31,4.7,Math.PI/2]];
  pos.forEach(([x,z,ry],i)=>{const k=CART22K[i%CART22K.length],tn=rcTex22(CART22[k]),tm=rcTex22(CART22[k+'_m']);
   const ar=(typeof CART22A!='undefined'&&CART22A[k])||0;/* los carteles del usuario son 3:4 */
   const m=new THREE.MeshBasicMaterial({map:tn,color:0xdddddd});const p=new THREE.Mesh(new THREE.PlaneGeometry(ar?1.05:1,ar?1.4:1.5),m);p.position.set(x,1.5,z);p.rotation.y=ry;g.add(p);
   RC22.ps.push({m:p,mat:m,tn,tm,x,y:1.5,z,nx:Math.sin(ry),nz:Math.cos(ry),k})});
+ /* cartel horizontal sobre la rejilla de salida (pared sur) */
+ for(const k in CART22H){const tn=rcTex22(CART22[k]),tm=rcTex22(CART22[k+'_m']),w=1.7,m=new THREE.MeshBasicMaterial({map:tn,color:0xdddddd}),p=new THREE.Mesh(new THREE.PlaneGeometry(w,w/CART22H[k]),m),x=107,y=1.42,z=z1-.31;
+  p.position.set(x,y,z);p.rotation.y=Math.PI;g.add(p);RC22.ps.push({m:p,mat:m,tn,tm,x,y,z,nx:0,nz:-1,k})}
  /* letrero de neón */
  {const[c,k]=cv(512,128);k.textAlign='center';k.textBaseline='middle';k.font='bold 76px Georgia,serif';k.shadowColor='#ff3fb0';k.shadowBlur=26;k.fillStyle='#ffd2ef';
   for(let i=0;i<3;i++)k.fillText('♡ WAIFU ♡',256,66);const t=new THREE.CanvasTexture(c);
@@ -133,7 +136,7 @@ function rcStutter22(){if(!AC)return;const t=AC.currentTime;for(let i=0;i<9;i++)
 function rcScream22(){if(RC22.done)return;RC22.done=1;rcRadio22(false);
  /* el progreso se borra apenas empieza el susto (aunque cierren el juego a la fuerza) */
  const d=lgData22();lgWipe22(true);d.u.pajero=d.u.pajero||Date.now();d.pj=1;d.nuevo=1;lgSave22();try{setDiff(cfg.diff)}catch(e){}
- const us=CART22K.filter(k=>typeof CART22A!='undefined'&&CART22A[k]),ks=us.length>=2?us:CART22K.slice().sort(()=>Math.random()-.5),img=new Image(),img2=new Image();img.src=CART22[ks[0]+'_m'];img2.src=CART22[ks[1]+'_m'];
+ const us=CART22K.filter(k=>typeof CART22A!='undefined'&&CART22A[k]),ks=us.length>=2?us.slice().sort(()=>Math.random()-.5):CART22K.slice().sort(()=>Math.random()-.5),img=new Image(),img2=new Image();img.src=CART22[ks[0]+'_m'];img2.src=CART22[ks[1]+'_m'];
  const ov=document.createElement('div');ov.id='scr22';ov.style.cssText='position:fixed;inset:0;z-index:10070;background:#000;cursor:none';ov.innerHTML='<canvas style="width:100%;height:100%;display:block"></canvas>';document.body.appendChild(ov);
  const c=ov.firstChild,x=c.getContext('2d');c.width=Math.min(1280,innerWidth);c.height=Math.round(c.width*innerHeight/Math.max(1,innerWidth));
  /* susto 1 (0-2,4 s), silencio con susurro (2,4-3,3 s), susto 2 más cerca y más fuerte (3,3-4,9 s), cuelgue */

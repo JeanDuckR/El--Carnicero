@@ -87,6 +87,20 @@ const esperar = ms => new Promise(r => setTimeout(r, ms));
   r = await q('entrar', 'POST', { u: 'mail_one', p: 'clave111' }); chk('la contraseña vieja ya no sirve', r.s === 401, r.s);
   r = await q('entrar', 'POST', { u: 'mail_one', p: 'nuevaClave1' }); chk('la nueva sí', r.s === 200, r.s);
   r = await q('restablecer', 'POST', { e: 'uno@ejemplo.com', c: cr, nueva: 'otraMas123' }); chk('el código no se puede usar dos veces', r.s === 401, r.s);
+  // --- tabla de clasificacion del modo Endless ---
+  r = await q('tabla', 'GET'); chk('tabla vacía al inicio (sin sesión se puede ver)', r.s === 200 && r.j.ok && Array.isArray(r.j.tabla) && r.j.tabla.length === 0, r.j);
+  r = await q('puntaje', 'POST', { ola: 12, k: 80, ti: 'Novato' }); chk('puntaje sin sesión: 401', r.s === 401, r.j);
+  r = await q('puntaje', 'POST', { ola: '12', k: 80 }, tr); chk('puntaje mal formado: 400', r.s === 400, r.j);
+  r = await q('puntaje', 'POST', { ola: 0, k: 5 }, tr); chk('oleada 0: 400', r.s === 400, r.j);
+  r = await q('puntaje', 'POST', { ola: 12, k: 80, ti: 'Novato' }, tr); chk('puntaje ok: queda en el puesto 1', r.s === 200 && r.j.ok && r.j.mejor === true && r.j.pos === 1, r.j);
+  r = await q('puntaje', 'POST', { ola: 7, k: 50, ti: 'Rebelde' }, tr); chk('un puntaje peor no reemplaza al mejor', r.s === 200 && r.j.mejor === false && r.j.pos === 1, r.j);
+  r = await q('tabla', 'GET'); chk('la tabla tiene una fila por cuenta con la mejor oleada', r.s === 200 && r.j.tabla.length === 1 && r.j.tabla[0].u === 'Mail_One' && r.j.tabla[0].ola === 12 && r.j.tabla[0].k === 80 && r.j.tabla[0].ti === 'Rebelde', r.j);
+  r = await q('puntaje', 'POST', { ola: 30, k: 400, ti: 'Rebelde' }, tr); chk('una oleada mayor sí reemplaza', r.s === 200 && r.j.mejor === true && r.j.pos === 1, r.j);
+  r = await q('registro', 'POST', { u: 'Top_B', p: 'clave123' }); const tb = r.j && r.j.token;
+  if (tb) {
+    r = await q('puntaje', 'POST', { ola: 30, k: 500, ti: 'Cerdo valiente', c: 3 }, tb); chk('misma oleada con más bajas: puesto 1', r.s === 200 && r.j.mejor === true && r.j.pos === 1, r.j);
+    r = await q('tabla', 'GET'); chk('tabla ordenada: Top_B y luego Mail_One', r.j.tabla.length === 2 && r.j.tabla[0].u === 'Top_B' && r.j.tabla[1].u === 'Mail_One' && !('id' in r.j.tabla[0]) && r.j.tabla[0].c === 3 && r.j.tabla[1].c === 1, r.j);
+  } else console.log('(se omitió la segunda cuenta: límite de registros)');
   srv.close(); await esperar(300);
   const despues = fs.readFileSync(path.join(dir, 'cuentas.json'), 'utf8');
   chk('el archivo ya no tiene la cuenta borrada pero sí la otra', !despues.includes('"javi_test"') && despues.includes('otro_user'));

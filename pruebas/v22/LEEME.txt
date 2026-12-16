@@ -24,3 +24,19 @@ Las capturas quedan en dist/capturas_v22/ (o en la carpeta que se pase como prim
                                         crear cuenta, dos aparatos, unión, conflicto 409, borrado que se propaga, código de respaldo,
                                         sesión vencida, servidor caído, cambio de contraseña y borrado de cuenta
   node pruebas/v22/cuentas_servidor.js  solo el servidor de cuentas (puerto 8097, carpeta temporal): registro, sesiones, límites, 409
+  python pruebas/v22/endless.py         modo Endless solo: lobby, tienda de cosméticos, oleadas, botiquín, minimapa, tipos de enemigo,
+                                        oleadas especiales, élites, jefe y su aro, muerte, reintento y vuelta a la dificultad anterior
+  python pruebas/v22/endless_coop.py    Endless en co-op (puerto 8097; copia el juego a server/index.html y lo borra): sala, modo,
+                                        oleadas sincronizadas, aspecto del compañero, monedas, botiquín, un tercero que entra tarde,
+                                        jefe, caer todos y "Jugar de nuevo"
+  python pruebas/v22/salto.py           salto (Espacio): altura, cámara, sin doble salto, botón SALTAR oculto en PC; sofá que bloquea
+                                        caminando pero se pasa por arriba saltando y se aterriza encima; mesas y cercas del patio no
+                                        tapan la vista, los golpes ni las balas, y un estante alto sí; cadáveres que caen sin meterse
+                                        en las paredes
+  python pruebas/v22/armeria.py         armería del Endless (cada 10 oleadas): armaduras, escudo de frente/espalda, accesorios,
+                                        varitas, bastones (bola de fuego, nova de hielo, grieta de tierra, tornado), hacha, ballesta,
+                                        maná, brujos y sus orbes, oleada AQUELARRE, cierre al empezar la oleada 11 y reinicio; ropa pegada al
+                                        esqueleto, enemigos vestidos, detalles de las skins y sin mallas sueltas al borrar cadáveres
+  python pruebas/v22/armeria_coop.py    la armería en co-op (puerto 8098; copia el juego a server/index.html y lo borra): el cliente
+                                        compra con las monedas del equipo, el anfitrión ve su armadura y su salto, la magia del cliente
+                                        hace daño en el anfitrión, resistencias, escudo de púas y orbes de brujo que llegan al cliente

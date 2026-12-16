@@ -160,6 +160,25 @@ Todo está en `src/v21/` (8 archivos, se cargan en este orden después de la v20
 - **Cuentas**: `server/cuentas.js` (HTTP, scrypt, sesiones, límite de intentos, paquete por cuenta con `rev`, Upstash o archivo) y `src/v22/cuenta22.js` (pestaña "Cuenta" en Opciones, unión por `era`, código de respaldo). Detalle y cómo dejarlas permanentes en Render: `docs/CUENTAS.md`.
 - **Pruebas nuevas**: `pruebas/v22/optim.py`, `sala_dificultad.py`, `cuenta.py` y `node pruebas/v22/cuentas_servidor.js`.
 
-## 13. Pendiente
+## 13. v25 (modo Endless, solo y cooperativo)
+- **Pedidos**: un modo Endless con tienda de cosméticos, clasificación y un jefe propio cada 10 oleadas desde la 100; después "hazlo cooperativo y mejora el modo".
+- **Resultado**: `src/v22/endless24.js` (arena aparte, oleadas que escalan, enemigos nuevos, oleadas especiales, élites, jefe "Skibidi Inodoro" de diseño propio, cosméticos que también se ven en la historia, tabla en línea en `server/cuentas.js`). En co-op el anfitrión manda todo; `NETV` y `VER` pasaron a 6. Detalle en `CLAUDE.md`. Pruebas: `pruebas/v22/endless.py` y `endless_coop.py`.
+
+## 14. v25b (salto, muebles bajos, cadáveres y armería del Endless)
+- **Pedido**: "añade escudos armaduras y armas nuevas (armadura de mago con variaciones de hielo, fuego, tierra y aire; armadura de hierro…), lluvia de ideas con varitas, bastones y más, al modo Endless, que se compren cada 10 oleadas (solo en ese modo); un botón de salto para los dos modos con su animación; arreglar las hitboxes (las sillas y decoraciones funcionan como paredes) y los rebeldes muertos que atraviesan las paredes".
+- **Salto** (`src/v22/salto24.js`): Espacio (ya no ataca; se ataca con el clic) y botón SALTAR en el celular. Pose de salto en el espejo y en los compañeros.
+- **Hitboxes**: revisadas una por una, las cajas de choque de los muebles coinciden con lo que se ve (las sillas junto a los escritorios ni siquiera chocan). El problema real era que los muebles bajos (mesas, sofás, cajas, cercas del patio) tapaban la vista, los golpes y las balas como si fueran muros. Ahora solo impiden caminar; saltando se pasa por encima o se sube.
+- **Cadáveres**: caían siempre hacia el mismo eje del mapa y la cabeza quedaba dentro de la pared. Ahora caen hacia donde miraban y eligen una dirección libre.
+- **Armería** (`src/v22/armeria24.js`): 10 armaduras (incluidas las 4 de mago elementales y la de hierro con los números pedidos), 4 escudos, 4 accesorios, 8 armas mágicas (varitas y bastones de fuego, hielo, tierra y aire) con barra de maná, hacha y ballesta. Enemigos nuevos: brujos de los 4 elementos (desde la oleada 11) y la oleada especial "Aquelarre". Funciona en co-op (el anfitrión valida compras y hechizos) sin subir `NETV`.
+- **De paso**: en el celular el botón de la tienda del Endless tapaba AGACHAR y COMER; ahora va a la izquierda.
+- **Pruebas nuevas**: `pruebas/v22/salto.py`, `armeria.py` y `armeria_coop.py`.
+
+## 15. v25c (ropa con forma, skins con detalle, arena con modelos de la historia)
+- El usuario pidió mejorar la armadura ("parecen círculos, conos y cuadrados encima del personaje"), los enemigos nuevos y las skins ("parecen recolores"), arreglar fallas, optimizar y después pidió llevar al Endless la sangre y los modelos de la historia ("en Endless siguen siendo modelos básicos y antiguos").
+- `src/v22/ropa25.js`: trajes con forma pegados al esqueleto del personaje (cuero, malla, hierro, placas, sombra y túnicas de mago de cada elemento), escudos con forma (tablas, escudo de lágrima, hexagonal con runas, redondo con púas), brujos con túnica y capucha, ropa propia de corredor, tanque, explosivo y ráfaga, y skins con dibujo en la piel, material propio y adornos.
+- `src/v22/arena25.js`: la arena del Endless usa los mismos modelos que la historia (cajas, barriles, canales de carne, vigas, lámparas, mesas, huesos, cañerías) y la sangre con textura; botiquín y caja de munición nuevos.
+- Optimización y fallas: fugas de memoria en partidas largas del Endless (cadáveres, botiquines, aro del jefe), explosiones que compartían transparencia, y la arena unida por material (menos llamadas de dibujo aunque tiene mucho más detalle).
+
+## 16. Pendiente
 1. Voces (detalle en `docs/GUION_VOCES.pdf`; aquí van los índices internos): Benjamín Pérez (38: empezó "Cámara 12, ático" y cortó), Kimey (32), Damián Quiroz (25, 37) y Javier: repetir la 10 completa (a la grabación le falta la primera frase).
 2. Créditos finales (reemplazar `CREDITS18`).

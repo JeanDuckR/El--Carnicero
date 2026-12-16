@@ -8,7 +8,7 @@
    ("Observar el cuadro de cerca"); después del susto se cae de la pared y deja un hueco con luz rosada:
    "Trepar por el hueco" lleva al rincón (rincon22.js). Se reinicia en cada partida.
    Va antes de logros22.js para que el logro "No debiste mirar" envuelva este scare21. */
-const SC22={fr:null,red:null,N:640,busy:0,fail:0,t:0};
+const SC22={fr:null,red:null,N:640,busy:0,fail:0,t:0,g:null,nt:0};
 /* ---------- texturas del demonio ---------- */
 function sc22Skin(){const[c,x]=cv(512,512);let g=x.createLinearGradient(0,0,0,512);g.addColorStop(0,'#8e7e76');g.addColorStop(.6,'#6a5650');g.addColorStop(1,'#463632');x.fillStyle=g;x.fillRect(0,0,512,512);
  for(let i=0;i<6000;i++){x.fillStyle='rgba('+(Math.random()<.55?'40,8,8':'240,215,205')+','+(Math.random()*.09).toFixed(3)+')';const s=1+Math.random()*3;x.fillRect(Math.random()*512,Math.random()*512,s,s)}
@@ -73,18 +73,23 @@ function sc22Build(){const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(
  const el=new THREE.PointLight(0xff2010,1.0,1.3,2);el.position.set(0,.17,.8);sc.add(el);            /* ojos */
  return{scene:sc,cam,head,jaw,glow}}
 /* se dibuja una vez: 4 poses (boca cerrada, abriéndose, gritando x2) y una copia roja */
-function sc22Prep(){if(SC22.fr||SC22.busy||SC22.fail)return;SC22.busy=1;let rt=null,b=null;const cc=new THREE.Color();let ca=1;
+/* Se dibuja en etapas (una pose por vez, separadas ~180 ms y en ratos libres) para no congelar el juego: antes eran 4 renders de 640 px con
+   lectura de píxeles de golpe, y en un celular se notaba como un tirón fuerte a los pocos segundos de empezar. sc22Prep(1) lo termina ya. */
+function* sc22Gen(){let rt=null,b=null;const cc=new THREE.Color();
  try{try{loadSmp()}catch(e){}
-  const N=SC22.N;b=sc22Build();R.getClearColor(cc);ca=R.getClearAlpha();rt=new THREE.WebGLRenderTarget(N,N);
-  const buf=new Uint8Array(N*N*4),out=[];R.setClearColor(0x000000,1);
+  const N=SC22.N;b=sc22Build();yield;
+  rt=new THREE.WebGLRenderTarget(N,N);const buf=new Uint8Array(N*N*4),out=[];
   for(const[j,rx,ry,rz]of[[.16,.03,0,0],[.4,-.05,.03,.02],[.66,-.12,-.04,.05],[.6,-.09,.07,-.07]]){b.jaw.rotation.x=j;b.head.rotation.set(rx,ry,rz);for(const s of b.glow)s.scale.setScalar(s.userData.s*(1+j*.6));
-   R.setRenderTarget(rt);R.clear();R.render(b.scene,b.cam);R.readRenderTargetPixels(rt,0,0,N,N,buf);
-   const[c,x]=cv(N,N),id=x.createImageData(N,N);for(let y=0;y<N;y++)id.data.set(buf.subarray((N-1-y)*N*4,(N-y)*N*4),y*N*4);x.putImageData(id,0,0);out.push(c)}
+   R.getClearColor(cc);const ca=R.getClearAlpha();R.setClearColor(0x000000,1);R.setRenderTarget(rt);R.clear();R.render(b.scene,b.cam);R.readRenderTargetPixels(rt,0,0,N,N,buf);R.setRenderTarget(null);R.setClearColor(cc,ca);
+   const[c,x]=cv(N,N),id=x.createImageData(N,N);for(let y=0;y<N;y++)id.data.set(buf.subarray((N-1-y)*N*4,(N-y)*N*4),y*N*4);x.putImageData(id,0,0);out.push(c);yield}
   const[rc,rx]=cv(N,N);rx.drawImage(out[2],0,0);rx.globalCompositeOperation='multiply';rx.fillStyle='rgb(255,30,20)';rx.fillRect(0,0,N,N);
   SC22.fr=out;SC22.red=rc}
  catch(e){console.warn(e);SC22.fail=1}
- try{R.setRenderTarget(null);R.setClearColor(cc,ca)}catch(e){}
- if(rt)rt.dispose();if(b)b.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});SC22.busy=0}
+ finally{try{R.setRenderTarget(null)}catch(e){}
+  if(rt)rt.dispose();if(b)b.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});SC22.busy=0;SC22.g=null}}
+function sc22Prep(now){if(SC22.fr||SC22.fail)return;if(!SC22.g){SC22.busy=1;SC22.g=sc22Gen()}
+ if(now){while(SC22.g&&!SC22.g.next().done);return}
+ if(SC22.nt)return;const step=()=>{SC22.nt=0;if(!SC22.g)return;if(!SC22.g.next().done)SC22.nt=setTimeout(()=>{SC22.nt=0;if(window.requestIdleCallback)requestIdleCallback(step,{timeout:400});else step()},180)};SC22.nt=1;step()}
 /* ---------- sonido ---------- */
 function sc22Dist(k){const n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=(1+k)*x/(1+k*Math.abs(x))}return c}
 function sc22Scream(){if(!ac())return;try{loadSmp()}catch(e){}const t=AC.currentTime,out=AC.createGain(),cp=AC.createDynamicsCompressor();
@@ -122,7 +127,7 @@ function sc22Draw(c,t,p){const k=c.getContext('2d'),W=c.width,H=c.height,F=SC22.
 scare21=function(p){if(p.used||SCR21.on||MG21.on)return;p.used=1;if(!p.c1)p.c1=ptex21(p.k,p.seed,true);
  const after=()=>{p.tex.image=p.c1;p.tex.needsUpdate=true;p.mat.emissive.setRGB(.06,.01,.01);if(p.gp22)gpOpen22()};
  if(cfg.scare21===false){after();snd(70,.6,.05);say(p.gp22?'El cuadro se suelta de la pared y cae.':'Los ojos del cuadro ahora te siguen a todas partes.',260);return}
- if(!SC22.fr)sc22Prep();const old=!SC22.fr;
+ if(!SC22.fr)sc22Prep(1);const old=!SC22.fr;
  SCR21.on=true;SCR21.t0=performance.now();const d=$('scr21'),c=d.querySelector('canvas'),w=Math.min(innerWidth,1280);c.width=w;c.height=Math.max(1,Math.round(w*innerHeight/innerWidth));SCR21.cv=c;d.style.display='block';
  if(old)SCR21.face=scrFace21();if(NET.role!='off')S.inv=Math.max(S.inv||0,120);
  try{old?scream21():sc22Scream()}catch(e){console.warn(e)}try{navigator.vibrate&&navigator.vibrate([120,30,90,30,200,60,320])}catch(e){}

@@ -85,7 +85,7 @@ function person16(col,eye,o){o=o||{};const pig=eye===0x111111||o.pig,pris=eye===
  g.aL=mk(-.29,1.3,0);g.aR=mk(.29,1.3,0);body.add(g.aL,g.aR);g.aLf=mk(0,-.32,0);g.aRf=mk(0,-.32,0);g.aL.add(g.aLf);g.aR.add(g.aRf);
  g.lL=mk(-.1,.72,0);g.lR=mk(.1,.72,0);g.add(g.lL,g.lR);g.lLs=mk(0,-.36,0);g.lRs=mk(0,-.36,0);g.lL.add(g.lLs);g.lR.add(g.lRs);
  const skin=C16(o.skin||(pig?0xe8a0a8:0xd9bda3));let shirt=C16(col),pants=C16(o.pants||0x2a2a30),boots=C16(0x1c1612),sleeveLong=true;
- if(pris){shirt=C16(0xc4a36a);pants=shirt;boots=null}
+ if(pris){shirt=C16(0xdc6b1e);pants=shirt;boots=C16(0x2a2a2e)}   /* overol naranja de preso con rayas oscuras y zapatos (antes beige, igual que la piel: parecían desnudos) */
  if(butch){shirt=C16(w=='mazo'?0x5a5048:0x6a6a6a);boots=C16(0xd8d4c0);sleeveLong=w!='mazo'}
  if(w=='basic'){sleeveLong=false;shirt=C16(0xcfc6b2)}
  if(suit){shirt=C16(0x141418);pants=C16(0x141418);boots=C16(0x080808)}
@@ -113,7 +113,7 @@ function person16(col,eye,o){o=o||{};const pig=eye===0x111111||o.pig,pris=eye===
   let tz=0;for(let y=1.16;y<=1.38;y+=.04)tz=Math.max(tz,surfZ16(shirtV,0,y));
   const tie=new THREE.Shape();tie.moveTo(-.02,0);tie.lineTo(.02,0);tie.lineTo(.03,-.2);tie.lineTo(0,-.24);tie.lineTo(-.03,-.2);tie.lineTo(-.02,0);const tg=new THREE.ExtrudeGeometry(tie,{depth:.01,bevelEnabled:false});tg.translate(0,1.38,tz+.002);col16(tg,0x9a0c0c);B(tg,0);
   for(const sd of[-1,1]){const lap=new THREE.Shape();lap.moveTo(0,0);lap.lineTo(sd*.07,-.02);lap.lineTo(sd*.03,-.25);lap.lineTo(0,-.2);lap.lineTo(0,0);const lg=new THREE.ExtrudeGeometry(lap,{depth:.008,bevelEnabled:false});lg.translate(sd*.035,1.4,tz-.002);col16(lg,0x0a0a0c);B(lg,0)}}
- if(pris){for(const sd of[-1,1]){const n=box16(.04,.05,.008,sd*.08,1.2,surfE16(tor,sd*.08,1.2)+.003);col16(n,0x2a2018);B(n,0)}}
+ if(pris){const n=box16(.1,.055,.008,.085,1.2,surfE16(tor,.085,1.2)+.003);col16(n,0xe8e2cc);B(n,0);const n2=box16(.06,.012,.009,.085,1.2,surfE16(tor,.085,1.2)+.004);col16(n2,0x2a2018);B(n2,0)}   /* parche con el número del preso */
  /* cabeza */
  let H;if(pig)H=pighead16({skin:skin.getHex(),glasses:suit,capH:o.boss?0x1a1a1a:(o.cap||null),red:o.boss});
  else{const hair=pris?0x4a3a2a:w=='mazo'?null:[0x1a120c,0x2a1a10,0x3a3028,0x0c0c0c,0x6a5a4a][Math.random()*5|0];H=head16({skin:skin.getHex(),hair:guard?null:hair,messy:pris,capH:guard?0x1c2638:(w=='club'&&Math.random()<.5?0x3a2a1a:null),stub:!pris&&Math.random()<.6,dirt:pris,sclera:pris})}

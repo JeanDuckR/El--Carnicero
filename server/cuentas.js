@@ -340,6 +340,35 @@ module.exports = function crearCuentas(opts = {}) {
     resp(res, 200, Object.assign({ ok: true, u: r.reg.u, token: r.token, rev: r.reg.rev, datos: r.reg.datos }, estadoCorreo(r.reg)));
   }
 
+  // --- tabla de clasificacion del modo Endless: una sola entrada por cuenta (su mejor oleada), top 100 ---
+  const TABLA_MAX = 100;
+  async function tablaGet(req, res) {
+    const t = (await leer('lb:endless')) || [];
+    resp(res, 200, { ok: true, tabla: t.slice(0, 50).map(e => ({ u: e.u, ola: e.ola, k: e.k, ti: e.ti, c: e.c || 1, ts: e.ts })) });
+  }
+  async function tablaPut(req, res, ip) {
+    const b = await leerCuerpo(req);
+    const ola = b.ola, k = b.k;
+    if (!Number.isInteger(ola) || ola < 1 || ola > 100000 || !Number.isInteger(k) || k < 0 || k > 10000000) throw fail(400, 'puntaje', 'La petición no se entendió.');
+    if (bloqueado('lb:' + ip, 60)) throw LIMITE();
+    contar('lb:' + ip);
+    const ti = String(b.ti == null ? '' : b.ti).slice(0, 30);
+    const c = Number.isInteger(b.c) && b.c >= 1 && b.c <= 4 ? b.c : 1;   // jugadores en la partida (Endless cooperativo)
+    const quien = await conSesion(req, async reg => ({ k: reg.k, u: reg.u }));
+    const r = await bloquear('lb', async () => {
+      let t = (await leer('lb:endless')) || [];
+      const i = t.findIndex(e => e.id === quien.k);
+      if (i >= 0 && (t[i].ola > ola || (t[i].ola === ola && t[i].k >= k))) { t[i].ti = ti; await guardar('lb:endless', t); return { mejor: false, pos: i + 1 }; }
+      const e = { id: quien.k, u: quien.u, ola, k, ti, c, ts: Date.now() };
+      if (i >= 0) t[i] = e; else t.push(e);
+      t.sort((x, y) => y.ola - x.ola || y.k - x.k || x.ts - y.ts);
+      t = t.slice(0, TABLA_MAX);
+      await guardar('lb:endless', t);
+      return { mejor: true, pos: t.findIndex(q => q.id === quien.k) + 1 };
+    });
+    resp(res, 200, { ok: true, mejor: r.mejor, pos: r.pos });
+  }
+
   async function atender(req, res, ruta) {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); res.end(); return; }
     const ip = ipDe(req), m = req.method;
@@ -351,6 +380,8 @@ module.exports = function crearCuentas(opts = {}) {
       if (ruta === 'datos' && m === 'PUT') return await datosPut(req, res);
       if (ruta === 'clave' && m === 'POST') return await clave(req, res, ip);
       if (ruta === 'salir' && m === 'POST') return await salir(req, res);
+      if (ruta === 'tabla' && m === 'GET') return await tablaGet(req, res);
+      if (ruta === 'puntaje' && m === 'POST') return await tablaPut(req, res, ip);
       if (ruta === 'borrar' && m === 'POST') return await borrar(req, res, ip);
       if (ruta === 'correo' && m === 'POST') return await correo(req, res, ip);
       if (ruta === 'correo/confirmar' && m === 'POST') return await correoConfirmar(req, res, ip);
