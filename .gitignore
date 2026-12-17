@@ -4,3 +4,5 @@ __pycache__/
 dist/
 audio/v19/originales/
 server/data/
+audio/v25/originales/
+audio/v25/salida/

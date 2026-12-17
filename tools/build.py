@@ -90,7 +90,7 @@ V18JS+='\n'+open(W+'v20/movil20.js',encoding='utf-8').read()
 # v21: animaciones, luces y shaders, espada carmesí, minijuegos, sala segura, jefes del ático, cinemáticas y cuadros con susto
 V18JS+='\n'+'\n'.join(open(W+'v21/'+f,encoding='utf-8').read() for f in ['anim21.js','luz21.js','espada21.js','mini21.js','segura21.js','jefes21.js','cine21.js','cuadros21.js'])
 # v22: música adaptable y efectos, logros, rincón escondido, modo pajero, jefes más duros, personajes
-V22=['musica22.js','cuadro22.js','logros22.js','carteles22.js','rincon22.js','pajero22.js','jefes22.js','personajes22.js','logo22.js','avatar22.js','tienda22.js','fisica22.js','cuenta22.js','endless24.js','salto24.js','armeria24.js','ropa25.js','arena25.js','optim22.js']
+V22=['musica22.js','cuadro22.js','logros22.js','carteles22.js','rincon22.js','pajero22.js','jefes22.js','personajes22.js','logo22.js','avatar22.js','tienda22.js','fisica22.js','cuenta22.js','endless24.js','salto24.js','armeria24.js','ropa25.js','arena25.js','musdata25.js','musica25.js','miedo25.js','sfxdata25.js','sfx25.js','hud25.js','optim22.js']
 V18JS+='\n'+'\n'.join(open(W+'v22/'+f,encoding='utf-8').read() for f in V22 if os.path.exists(W+'v22/'+f))
 # v22: la música MP3 vieja se reemplaza por la sintetizada (ahorra 2,8 MB)
 s=re.sub(r'(<script type="text/plain" id="mus">)[^<]*(</script>)',r'\1\2',s,count=1)

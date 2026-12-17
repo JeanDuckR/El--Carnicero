@@ -35,7 +35,7 @@ const LK22={y:NaN,fx:0,fz:0,sk:[0,0]};
 function lk22(x,z){if(FX22.nolook)return 0;const dx=x-S.x,dz=z-S.z,d2=dx*dx+dz*dz;if(d2<.3025||d2>20.25)return 0;   /* encima de ti: siempre; a más de 4,5 m ninguna interacción llega (la mayor es de 3) */
  if(yaw!==LK22.y){LK22.y=yaw;LK22.fx=-Math.sin(yaw);LK22.fz=-Math.cos(yaw)}const d=Math.sqrt(d2);if((dx*LK22.fx+dz*LK22.fz)/d<.76)return 1000;
  if(d>.9){LK22.sk[0]=x;LK22.sk[1]=z;if(segHit22(S.x,S.z,x,z,.04,LK22.sk))return 1000}return 0}
-const _fx_ni22f=nearInter;nearInter=function(){const b=_fx_ni22f();if(b&&b.x!=null&&lk22(b.x,b.z)>0)return null;return b};
+const _fx_ni22f=nearInter;nearInter=function(){const b=_fx_ni22f();if(b&&b.x!=null&&b.l!='Observar el cuadro de cerca'&&lk22(b.x,b.z)>0)return null;return b};
 /* ---- quién puede ser herido ahora ---- */
 function prot22(e){if(!e)return false;if(CUT.on||CN21.on||e.hid21)return true;if(e.t=='jefe'&&(S.bph||0)<2)return true;return false}
 /* corre f con S.en reducido a los enemigos que cumplen ok; al volver, los demás se conservan */

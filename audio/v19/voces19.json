@@ -373,6 +373,18 @@
    ],
    "nota": 36,
    "port": "dante"
+  },
+  {
+   "_": "Nota 'Post-it del secretario' (N2) - Damián Quiroz, secretario (grabación WhatsApp 10.27.45)",
+   "src": "g41.mp3",
+   "nota": "N2",
+   "port": ""
+  },
+  {
+   "_": "Nota 'Acta de directorio' (N15) - Damián Quiroz, secretario (grabación WhatsApp 10.33.50)",
+   "src": "g42.mp3",
+   "nota": "N15",
+   "port": ""
   }
  ]
 }
