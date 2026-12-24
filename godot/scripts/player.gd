@@ -41,7 +41,7 @@ var bob: float = 0.0
 var _aire: float = 0.0                  # segundos sin tocar el piso
 var eye_y: float = 1.55
 var in_menu: bool = false
-# lo que escriben el mando y los controles táctiles (el teclado se lee directo)
+# lo que escriben el mando y los controles táctiles (las teclas se leen con Controles, que sabe cuáles eligió el jugador)
 var palanca := Vector2.ZERO             # hacia dónde se camina, de 0 a 1: empujándola poco se va más lento
 var palanca_corre: bool = false
 var agacha: bool = false                # agachado sin tener que mantener la tecla
@@ -123,7 +123,7 @@ func gira(dx: float, dy: float) -> void:
 
 # soltar vale siempre, aunque se haya abierto un menú
 func _input(ev: InputEvent) -> void:
-	if guard_held and ((ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT and not ev.pressed and not main.touch_on) or (ev is InputEventKey and ev.physical_keycode == KEY_R and not ev.pressed)):
+	if guard_held and (ev is InputEventMouseButton or ev is InputEventKey) and not ev.pressed and Controles.cual(ev) == "bloquear" and not Controles.aprieta("bloquear"):
 		guard(false)
 
 func _notification(que: int) -> void:
@@ -136,34 +136,40 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var s: float = SENS * Ajustes.parte("raton")
 		gira(ev.screen_relative.x * s, ev.screen_relative.y * s)
-	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif ev is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:      # el primer clic solo le devuelve el ratón al juego
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		else:
+	elif Controles.baja(ev):
+		_accion(Controles.cual(ev))
+
+## Lo que se hace al apretar. Caminar, correr y agacharse se miran en cada paso; usar y comer, en main.gd; misiones, en hud.gd.
+func _accion(a: String) -> void:
+	match a:
+		"atacar":
 			attack()
-	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		"bloquear":
 			guard(true)
-	elif ev is InputEventMouseButton and ev.pressed and (ev.button_index == MOUSE_BUTTON_WHEEL_UP or ev.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		cycle_weapon(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
-	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		if ev.physical_keycode == KEY_Q:
-			linterna()
-		elif ev.physical_keycode == KEY_R:
-			guard(true)
-		elif ev.physical_keycode == KEY_SPACE:
+		"saltar":
 			salta()
-		elif Ajustes.v.fijar and ev.physical_keycode == KEY_SHIFT:
-			fijo_corre = not fijo_corre
-			agacha = false
-		elif Ajustes.v.fijar and ev.physical_keycode in [KEY_C, KEY_CTRL]:
-			agacha = not agacha
-		elif ev.physical_keycode == KEY_7:
-			cycle_weapon(1)
-		elif ev.physical_keycode == KEY_T:
+		"linterna":
+			linterna()
+		"soltar":
 			main.story.drop()
-		elif ev.physical_keycode >= KEY_1 and ev.physical_keycode <= KEY_6:
-			set_weapon(SLOTS[ev.physical_keycode - KEY_1])
+		"arma_sig":
+			cycle_weapon(1)
+		"arma_ant":
+			cycle_weapon(-1)
+		"arma1", "arma2", "arma3", "arma4", "arma5", "arma6":
+			set_weapon(SLOTS[int(a.right(1)) - 1])
+		"correr":
+			if Ajustes.v.fijar:
+				fijo_corre = not fijo_corre
+				agacha = false
+		"agachar":
+			if Ajustes.v.fijar:
+				agacha = not agacha
+
+const SORPRESA := 2.0                   # cuánto más daño hace el golpe a quien no te vio
 
 func attack() -> void:
 	if atk_cd > 0.0 or dead:
@@ -193,7 +199,7 @@ func attack() -> void:
 		if dist < reach and (dist < 0.6 or d.normalized().dot(fwd) > float(w.arc) + 0.05):
 			if main.has_los(global_position + Vector3(0, 1.3, 0), e.global_position + Vector3(0, 1.0, 0)):
 				hit.append(e)
-	main.sfx_swing()
+	main.suena(Sonidos.golpe(weapon))
 	for e in main.enemies:     # las páginas del escritor
 		if e.has_method("hit_pages") and e.hit_pages(global_position, fwd, reach, float(w.arc), false) > 0:
 			shake = 0.25
@@ -201,13 +207,16 @@ func attack() -> void:
 		var a: float = float(w.dmg) * str_mul * dmg_mul
 		if weapon == "espada" and main.HUMANOS.has(e.kind):
 			a = maxf(a, e.hp) if not e.titere else 999.0
+		elif not e.alert and not e.has_method("hit_pages"):      # no te vio llegar (los jefes no se sorprenden)
+			a *= SORPRESA
+			main.hud.mira.sorpresa()
 		e.take_damage(a, global_position, float(w.kb) * 8.0, 0.65 if float(w.dmg) > 2.0 else 0.0)
 		shake = 0.25
-		main.sfx_hit(e.global_position)
+		main.sfx_hit(e, weapon)
 
 func _shoot(w: Dictionary) -> void:
 	if ammo[weapon] <= 0:
-		main.sfx_ui("key")
+		main.suena("vacio")
 		main.hud.say("Sin munición. Compra más en la máquina expendedora.", 2.5)
 		return
 	ammo[weapon] -= 1
@@ -216,12 +225,13 @@ func _shoot(w: Dictionary) -> void:
 	main.hazards.flash(muzzle, 0.3)
 	shake = 0.7 if w.has("pel") else 0.4
 	var from: Vector3 = global_position + Vector3(0, eye_y - 0.15, 0)
-	main.sfx_shot(from)
+	main.suena("tiro_escopeta" if w.has("pel") else "tiro_pistola")
 	if main.manda():
 		main.ruido(global_position)
 	else:
 		main.coop.pide(["ruido"])
 	var balas: Array = []
+	var pego: Array = []               # a cada uno se le oye un solo golpe, aunque le lleguen varios perdigones
 	var aim := Vector3(-sin(yaw), 0, -cos(yaw))
 	for e in main.enemies:     # la perdigonada puede romper dos páginas
 		if e.has_method("hit_pages") and e.hit_pages(global_position, aim, float(w.range), 0.0, true) > 0 and w.has("pel"):
@@ -243,7 +253,9 @@ func _shoot(w: Dictionary) -> void:
 		main.tracer(muzzle, balas[-1])
 		if best != null:
 			best.take_damage(float(w.dmg) * str_mul * dmg_mul, global_position, 2.0)
-			main.sfx_hit(best.global_position)
+			if not best in pego:
+				pego.append(best)
+				main.sfx_hit(best, weapon)
 	main.cuento(["tiro", balas])
 
 # ---------------------------------------------------------------- guardia
@@ -312,7 +324,7 @@ func hurt(a: float, from: Vector3, src: Node = null, el: String = "", melee: boo
 		push(empuje)
 	if fuerte:
 		main.hazards.spark(global_position + Vector3(0, 1.1, 0), 12, Color(1.0, 0.75, 0.35))
-		main.tone(60, 0.4, 0.15)
+		main.suena("porrazo", 1.0, 0.8)
 		shake = 1.0
 	if inv > 0.0:
 		return
@@ -378,7 +390,7 @@ func _physics_process(delta: float) -> void:
 		cam.rotation.z = lerpf(cam.rotation.z, 0.5, delta * 2.0)
 		cleaver.fall_down(delta)
 		return
-	var want_crouch: bool = agacha or (not Ajustes.v.fijar and (Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL)))
+	var want_crouch: bool = agacha or (not Ajustes.v.fijar and Controles.aprieta("agachar"))
 	if want_crouch != crouching:
 		if want_crouch:
 			crouching = true
@@ -388,9 +400,9 @@ func _physics_process(delta: float) -> void:
 	capsule.height = lerpf(capsule.height, th, minf(1.0, delta * 14.0))
 	shape.position.y = capsule.height / 2.0
 	eye_y = lerpf(eye_y, 0.98 if crouching else 1.55, minf(1.0, delta * 12.0))
-	var ix: float = float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A))
-	var iz: float = float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
-	var corre: bool = fijo_corre if Ajustes.v.fijar else Input.is_physical_key_pressed(KEY_SHIFT)
+	var ix: float = float(Controles.aprieta("derecha")) - float(Controles.aprieta("izquierda"))
+	var iz: float = float(Controles.aprieta("atras")) - float(Controles.aprieta("adelante"))
+	var corre: bool = fijo_corre if Ajustes.v.fijar else Controles.aprieta("correr")
 	if palanca != Vector2.ZERO:
 		ix = palanca.x
 		iz = palanca.y

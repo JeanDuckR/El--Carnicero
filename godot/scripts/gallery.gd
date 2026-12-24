@@ -164,7 +164,7 @@ func _open_hole() -> void:
 	tw.parallel().tween_property(node, "rotation:x", -0.27, 0.39)
 	tw.tween_callback(func():
 		fallen = true
-		main.sfx_ui("break"))
+		main.suena("cuadro_cae"))
 	_build_room()
 	main.hud.say("El cuadro se suelta de la pared y cae. Detrás hay un hueco...", 4.5)
 

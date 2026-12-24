@@ -6,6 +6,8 @@ uniform sampler2D tira : filter_linear_mipmap, repeat_disable;
 uniform float fuerza = 1.0;
 uniform float humo = 0.36;
 uniform float ritmo = 26.0;
+uniform float semilla = -1.0;     // las llamas pegadas a algo que se mueve: su número fijo (las quietas lo sacan del lugar donde están)
+uniform float acerca = 0.0;        // metros hacia la cámara: para que las llamas de alguien que se quema no queden adentro de su cuerpo
 uniform vec3 color_humo = vec3(0.055, 0.042, 0.040);
 varying flat vec4 celdas;
 varying flat float mezcla;
@@ -17,9 +19,10 @@ vec2 celda(float n) {
 void vertex() {
 	vec3 en = MODEL_MATRIX[3].xyz;
 	vec3 hacia = normalize(CAMERA_POSITION_WORLD - en);
+	en += hacia * acerca;
 	vec3 der = normalize(vec3(hacia.z, 0.0, -hacia.x) + vec3(0.0001, 0.0, 0.0));
 	vec3 arr = normalize(mix(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[1].xyz, 0.5));
-	float azar = fract(sin(dot(floor(en * 7.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+	float azar = semilla >= 0.0 ? semilla : fract(sin(dot(floor(en * 7.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 	float lado = azar > 0.5 ? 1.0 : -1.0;
 	vec3 p = en + der * VERTEX.x * lado * length(MODEL_MATRIX[0].xyz) + arr * VERTEX.y * length(MODEL_MATRIX[1].xyz);
 	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;

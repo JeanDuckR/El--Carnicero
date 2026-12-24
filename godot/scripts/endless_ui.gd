@@ -95,7 +95,7 @@ func _preview(lado: Vector2i, prueba: Dictionary = {}) -> Control:
 	vp.size = lado
 	vp.own_world_3d = true
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_2X if Patata.activo else Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	box.add_child(vp)
 	var cam := Camera3D.new()

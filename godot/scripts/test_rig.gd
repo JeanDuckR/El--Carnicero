@@ -301,6 +301,8 @@ func _film(k: String) -> void:
 	main.start_game("normal")
 	var p = main.player
 	p.inv = 9999.0
+	if k.ends_with("revolucion") and main.freed == 0:      # los que se van con Javier
+		main.freed = 5
 	if k == "jefes":
 		for e in main.enemies.duplicate():
 			if not e.dead and not e.minion:
@@ -331,7 +333,8 @@ func _film(k: String) -> void:
 			await get_tree().process_frame
 		main.cine.play("creditos")
 	else:
-		p.global_position = Vector3(15.0, 0.05, 24.0)
+		if k != "inicio":
+			p.global_position = Vector3(15.0, 0.05, 24.0)
 		main.cine.play(k)
 	var shots: Array = []
 	var every: float = 0.36

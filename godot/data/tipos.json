@@ -10,7 +10,6 @@
   "transparency": 1,
   "vertex_color_use_as_albedo": true,
   "uno": [
-   "",
    "f",
    "o",
    "of"
@@ -46,8 +45,10 @@
   "transparency": 1,
   "vertex_color_use_as_albedo": true,
   "uno": [
-   "f",
    "o",
+   "of"
+  ],
+  "muchos": [
    "of"
   ]
  },
@@ -127,7 +128,8 @@
    "s"
   ],
   "muchos": [
-   "o"
+   "o",
+   "of"
   ]
  },
  {
@@ -137,6 +139,15 @@
   "shading_mode": 0,
   "transparency": 1,
   "vertex_color_use_as_albedo": true
+ },
+ {
+  "clase": "StandardMaterial3D",
+  "cull_mode": 2,
+  "emission_enabled": true,
+  "emission_operator": 1,
+  "uno": [
+   "of"
+  ]
  },
  {
   "clase": "StandardMaterial3D",
@@ -230,6 +241,23 @@
  },
  {
   "clase": "shader",
+  "de": "res://arte/cristal.gdshader",
+  "uno": [
+   "of"
+  ],
+  "muchos": [
+   "of"
+  ]
+ },
+ {
+  "clase": "shader",
+  "de": "res://arte/estallido.gdshader",
+  "uno": [
+   "of"
+  ]
+ },
+ {
+  "clase": "shader",
   "de": "res://arte/gente.gdshader",
   "uno": [
    "o",
@@ -249,9 +277,26 @@
  },
  {
   "clase": "shader",
+  "de": "res://arte/halo.gdshader",
+  "uno": [
+   "",
+   "f",
+   "o",
+   "of"
+  ]
+ },
+ {
+  "clase": "shader",
   "de": "res://arte/huella.gdshader",
   "uno": [
    "o"
+  ]
+ },
+ {
+  "clase": "shader",
+  "de": "res://arte/magia.gdshader",
+  "uno": [
+   "of"
   ]
  },
  {
@@ -264,9 +309,42 @@
  },
  {
   "clase": "shader",
+  "de": "res://arte/suelo_magia.gdshader",
+  "uno": [
+   "o",
+   "of"
+  ],
+  "muchos": [
+   "of"
+  ]
+ },
+ {
+  "clase": "shader",
+  "de": "res://arte/torbellino.gdshader",
+  "uno": [
+   "of"
+  ]
+ },
+ {
+  "clase": "shader",
   "de": "res://scripts/agua.gdshader",
   "uno": [
    ""
+  ]
+ },
+ {
+  "clase": "shader",
+  "de": "res://scripts/fuego.gdshader",
+  "uno": [
+   "o",
+   "of"
+  ]
+ },
+ {
+  "clase": "shader",
+  "de": "res://scripts/tanque.gdshader",
+  "uno": [
+   "of"
   ]
  },
  {

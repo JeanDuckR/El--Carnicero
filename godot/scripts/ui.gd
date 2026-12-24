@@ -78,9 +78,17 @@ static func texto(padre: Node, t: String, lado: int = 16, col: Color = HUESO, fu
 	return l
 
 ## Fondo que se estira sin deformar los bordes. margen = pixeles que no se estiran; dentro = aire hasta el contenido.
+static var _marcos: Dictionary = {}
+
+## Imagen de un marco. Queda guardada: lo que se pinta a mano en un _draw() no la retiene, y si nadie más la usa sale en blanco.
+static func marco(n: String) -> Texture2D:
+	if not _marcos.has(n):
+		_marcos[n] = img(n)
+	return _marcos[n]
+
 static func caja(n: String, margen: Vector2, dentro: Vector2 = Vector2(-1, -1), tinte: Color = Color.WHITE) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
-	s.texture = img(n)
+	s.texture = marco(n)
 	s.texture_margin_left = margen.x
 	s.texture_margin_right = margen.x
 	s.texture_margin_top = margen.y
@@ -160,8 +168,9 @@ static func cabeza(padre: Node, t: String, ico: String = "", lado: int = 32, col
 	alambre(padre)
 	return l
 
-## Tecla dibujada: [E], [Esc]... Si se está jugando con mando se ve su botón. `boton` = cuál, si no es el de siempre (Mando.TECLAS);
-## con `t` vacío se ve siempre el botón.
+## Tecla dibujada: "Esc", "Espacio"... o la que el jugador haya elegido para una acción ("@usar"), o un código cualquiera ("#69").
+## Si se está jugando con mando se ve su botón. `boton` = cuál, si no es el de siempre (Mando.TECLAS); también puede ser "@usar".
+## Con `t` vacío se ve siempre el botón, y con un código, siempre la tecla.
 static func tecla(padre: Node, t: String, alto: float = 32.0, boton: String = "") -> Control:
 	var p := Tecla.new(t, alto, boton)
 	padre.add_child(p)
@@ -205,12 +214,15 @@ static func sin_emoji(t: String) -> Array:
 			return [EMOJI[e], t.substr(e.length()).lstrip("\uFE0F ")]
 	return ["", t]
 
+## Lo que se escribe en los botones que también tienen una tecla, y cuál es.
+const DE_BOTON := {" [E]": "@usar", " [B]": "@tienda", " [R]": "R", " [K]": "K"}
+
 ## Texto e ícono de un botón: "🛒 Tienda", "Cerrar [E]". La tecla no se dice en el celular ni con el mando.
 static func rotula(b: Button, t: String, celular: bool) -> void:
 	var sin: String = t
-	for q in [" [E]", " [B]", " [R]", " [K]"]:
+	for q in DE_BOTON:
 		sin = sin.replace(q, "")
-		t = t.replace(q, "" if celular else q.replace("[", "(").replace("]", ")"))
+		t = t.replace(q, "" if celular else " (%s)" % Controles.letrero(DE_BOTON[q]))
 	var par: Array = sin_emoji(t)
 	b.text = par[1]
 	if par[0] != "":
@@ -231,19 +243,70 @@ static func _tecla_chica() -> StyleBoxFlat:
 static func _lado_letra(t: String, alto: float) -> int:
 	return int(alto * (0.50 if t.length() < 3 else 0.42))
 
+const FLECHA := {KEY_UP: Vector2.UP, KEY_DOWN: Vector2.DOWN, KEY_LEFT: Vector2.LEFT, KEY_RIGHT: Vector2.RIGHT}      # se dibujan: las letras del juego no las traen
+
 static func ancho_tecla(t: String, alto: float, boton: String = "") -> float:
-	if t == "" or Mando.activo:
-		return ancho_boton(boton if boton != "" else Mando.TECLAS.get(t, t), alto)
+	if t == "" or (Mando.activo and not t.begins_with("#")):
+		return ancho_boton(_que_boton(t, boton), alto)
+	var cod: int = Controles.codigo_de(t)
+	if cod < 0 and cod >= -7:
+		return alto * (0.72 if cod > -4 else 1.14)
+	if FLECHA.has(cod):
+		return alto
+	t = Controles.letrero(t)
 	return maxf(alto, letra("titulo").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, _lado_letra(t, alto)).x + 18.0)
+
+static func _que_boton(t: String, boton: String) -> String:
+	var b: String = Controles.boton_de(boton if boton != "" else t)
+	return b if b != "" else "—"
 
 ## Lo mismo, dentro de un _draw().
 static func pinta_tecla(ci: CanvasItem, t: String, centro: Vector2, alto: float, boton: String = "") -> void:
-	if t == "" or Mando.activo:
-		pinta_boton(ci, boton if boton != "" else Mando.TECLAS.get(t, t), centro, alto)
+	if t == "" or (Mando.activo and not t.begins_with("#")):
+		pinta_boton(ci, _que_boton(t, boton), centro, alto)
+		return
+	var cod: int = Controles.codigo_de(t)
+	if cod < 0 and cod >= -7:
+		pinta_raton(ci, -cod, centro, alto)
 		return
 	var w: float = ancho_tecla(t, alto)
 	ci.draw_style_box(caja("tecla", Vector2(12, 12)) if alto >= 32.0 else _tecla_chica(), Rect2(centro - Vector2(w, alto) / 2.0, Vector2(w, alto)))
-	_centra(ci, t, centro, _lado_letra(t, alto), Color(0.13, 0.09, 0.07))
+	var tinta := Color(0.13, 0.09, 0.07)
+	if FLECHA.has(cod):
+		var d: Vector2 = FLECHA[cod] * alto * 0.19
+		ci.draw_colored_polygon(PackedVector2Array([centro + d * 1.1, centro - d * 0.7 + d.orthogonal() * 1.2, centro - d * 0.7 - d.orthogonal() * 1.2]), tinta)
+		return
+	t = Controles.letrero(t)
+	_centra(ci, t, centro, _lado_letra(t, alto), tinta)
+
+## Un ratón con lo que hay que apretar en rojo: 1 izquierdo, 2 derecho, 3 medio; de 4 a 7, la rueda y hacia dónde se gira.
+static func pinta_raton(ci: CanvasItem, b: int, c: Vector2, alto: float) -> void:
+	var gira: bool = b >= 4
+	if gira:
+		var d: Vector2 = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT][b - 4] * alto * 0.15
+		var p: Vector2 = c + Vector2(alto * 0.36, 0)
+		for q in [[Vector2(0, alto * 0.05), Color(0, 0, 0, 0.6)], [Vector2.ZERO, ORO]]:
+			ci.draw_colored_polygon(PackedVector2Array([p + q[0] + d * 1.2, p + q[0] - d * 0.8 + d.orthogonal() * 1.25, p + q[0] - d * 0.8 - d.orthogonal() * 1.25]), q[1])
+		c.x -= alto * 0.20
+	var t := Vector2(alto * 0.66, alto * 0.96)
+	var r := Rect2(c - t / 2.0, t)
+	var esq: int = int(t.x * 0.46)
+	var hueso := Color(0.90, 0.80, 0.67)
+	var tinta := Color(0.20, 0.13, 0.10)
+	ci.draw_style_box(lisa(Color(0, 0, 0, 0.5), Color(0, 0, 0, 0), 0, Vector2.ZERO, esq), Rect2(r.position + Vector2(0, alto * 0.05), t))
+	ci.draw_style_box(lisa(hueso, tinta, 2, Vector2.ZERO, esq), r)
+	var medio: float = r.position.y + t.y * 0.44
+	if b == 1 or b == 2:
+		var s: StyleBoxFlat = lisa(ROJO, tinta, 2, Vector2.ZERO, 0)
+		if b == 1:
+			s.corner_radius_top_left = esq
+		else:
+			s.corner_radius_top_right = esq
+		ci.draw_style_box(s, Rect2(Vector2(r.position.x if b == 1 else c.x - 1.0, r.position.y), Vector2(t.x / 2.0 + 1.0, medio - r.position.y + 1.0)))
+	ci.draw_line(Vector2(r.position.x + 1.0, medio), Vector2(r.end.x - 1.0, medio), tinta, 2.0)
+	ci.draw_line(Vector2(c.x, r.position.y + 1.0), Vector2(c.x, medio), tinta, 2.0)
+	var rueda := Vector2(maxf(5.0, alto * 0.17), alto * 0.27)
+	ci.draw_style_box(lisa(ROJO if b >= 3 else Color(0.62, 0.50, 0.40), tinta, 2, Vector2.ZERO, int(rueda.x / 2.0)), Rect2(Vector2(c.x, r.position.y + t.y * 0.24) - rueda / 2.0, rueda))
 
 static func _centra(ci: CanvasItem, t: String, centro: Vector2, fs: int, col: Color) -> void:
 	var f: Font = letra("titulo")
@@ -441,6 +504,22 @@ class Perilla extends Control:
 		draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_CENTER, q.size.x, fs, 5, Color(0.05, 0.01, 0.01, 0.85))
 		draw_string(f, at, t, HORIZONTAL_ALIGNMENT_CENTER, q.size.x, fs, Ui.HUESO)
 
+## Mancha oscura que se desvanece hacia los bordes, para poner detrás de un texto que va sobre el juego.
+static var _humo: GradientTexture2D
+static func humo() -> Texture2D:
+	if _humo == null:
+		_humo = GradientTexture2D.new()
+		_humo.width = 128
+		_humo.height = 64
+		_humo.fill = GradientTexture2D.FILL_RADIAL
+		_humo.fill_from = Vector2(0.5, 0.5)
+		_humo.fill_to = Vector2(1.0, 0.5)
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color(0, 0, 0, 0.80), Color(0, 0, 0, 0.58), Color(0, 0, 0, 0)])
+		_humo.gradient = g
+	return _humo
+
 ## Botón grande: ícono en su marco, nombre, detalle y, a la derecha, lo que se agregue a su meta "fila".
 static func carta(padre: Node, ico: String, nombre: String, detalle: String, lado: Vector2, f: Callable, apagada: bool = false, roja: bool = false) -> Button:
 	var b := Button.new()
@@ -463,15 +542,35 @@ static func carta(padre: Node, ico: String, nombre: String, detalle: String, lad
 	var v: VBoxContainer = pila(h, -1)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	contorno(texto(v, nombre, 19 if lado.y < 64.0 else 18, HUESO, "fuerte"), 3)
+	var n: Label = contorno(texto(v, nombre, 19 if lado.y < 64.0 else 18, HUESO, "fuerte"), 3)
+	n.clip_text = true
+	var d: Label = null
 	if detalle != "":
-		var d: Label = texto(v, detalle, 13, Color(0.80, 0.72, 0.63))
+		d = texto(v, detalle, 13, Color(0.80, 0.72, 0.63))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.resized.connect(_cabe.bind(v, n, d, 19 if lado.y < 64.0 else 18, lado.y - 11.0))
 	if apagada:
 		h.modulate = Color(1, 1, 1, 0.55)
 	b.set_meta("fila", h)
 	padre.add_child(b)
 	return b
+
+## Achica la letra de una carta hasta que el nombre entre en una línea y el detalle no se salga por abajo.
+static func _cabe(v: VBoxContainer, n: Label, d: Label, lado: int, alto: float) -> void:
+	var f: Font = n.get_theme_font("font")
+	var k: int = lado
+	while k > 13 and f.get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, k).x > v.size.x:
+		k -= 1
+	if n.get_theme_font_size("font_size") != k:
+		n.add_theme_font_size_override("font_size", k)
+	if d == null or v.size.x < 60.0:
+		return
+	var g: Font = d.get_theme_font("font")
+	var q: int = 13
+	while q > 10 and g.get_multiline_string_size(d.text, HORIZONTAL_ALIGNMENT_LEFT, v.size.x, q).y > alto - f.get_height(k) + 1.0:
+		q -= 1
+	if d.get_theme_font_size("font_size") != q:
+		d.add_theme_font_size_override("font_size", q)
 
 ## Precio con la moneda, o en rojo si no alcanza.
 static func precio(b: Button, n: int, alcanza: bool = true) -> void:
@@ -552,7 +651,7 @@ static func encoge(c: Control) -> void:
 	var izq: bool = c.has_meta("izquierda")        # la portada va a un lado
 	c.pivot_offset = Vector2(0.0 if izq else c.size.x / 2.0, c.size.y / 2.0)
 	c.scale = Vector2(k, k)
-	c.position = Vector2(44.0 if izq else (s.x - c.size.x) / 2.0, (s.y - c.size.y) / 2.0)
+	c.position = Vector2(44.0 if izq else (s.x - c.size.x) / 2.0 + float(c.get_meta("corrido", 0.0)), (s.y - c.size.y) / 2.0)          # corrido: retrato.gd
 
 ## Título del juego a la izquierda, con una sombra detrás para que se lea sobre el patio. Lo demás se cuelga debajo.
 static func portada(padre: Node) -> VBoxContainer:
@@ -727,7 +826,7 @@ class Brujula extends Control:
 			queue_redraw()
 
 	func _draw() -> void:
-		draw_texture_rect(Ui.img("cinta"), Rect2(-26, -6, size.x + 52, 46), false, Color(1, 1, 1, 0.62))
+		draw_texture_rect(Ui.marco("cinta"), Rect2(-26, -6, size.x + 52, 46), false, Color(1, 1, 1, 0.62))
 		var c: float = size.x / 2.0
 		var esc: float = size.x / 150.0            # 150 grados a la vista
 		var f1: Font = Ui.letra("titulo")
@@ -762,6 +861,8 @@ class Mira extends Control:
 	var guarda: float = 0.0       # arcos a los lados mientras se bloquea
 	var freno: float = 0.0        # la guardia paró un golpe
 	var oro: float = 0.0          # parry
+	var dice: String = "¡PARRY!"
+	var tinte := Color(1.0, 0.84, 0.42)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -776,6 +877,13 @@ class Mira extends Control:
 
 	func parry() -> void:
 		oro = 1.0
+		dice = "¡PARRY!"
+		tinte = Color(1.0, 0.84, 0.42)
+
+	func sorpresa() -> void:
+		oro = 1.0
+		dice = "¡POR SORPRESA!"
+		tinte = Color(1.0, 0.36, 0.24)
 
 	func guardia(arriba: bool, delta: float) -> void:
 		var g: float = move_toward(guarda, 1.0 if arriba else 0.0, delta * 12.0)
@@ -813,11 +921,11 @@ class Mira extends Control:
 			var av: float = 1.0 - oro
 			var ro: float = 30.0 + 62.0 * (1.0 - pow(1.0 - av, 3.0))
 			draw_arc(Vector2.ZERO, ro, 0.0, TAU, 56, Color(0, 0, 0, 0.35 * oro), 9.0 * oro + 2.0, true)
-			draw_arc(Vector2.ZERO, ro, 0.0, TAU, 56, Color(1.0, 0.82, 0.36, minf(1.0, oro * 1.6)), 6.0 * oro + 1.0, true)
+			draw_arc(Vector2.ZERO, ro, 0.0, TAU, 56, Color(tinte, minf(1.0, oro * 1.6)), 6.0 * oro + 1.0, true)
 			var f: Font = Ui.letra("titulo")
 			var en := Vector2(-150, 84.0 - 10.0 * oro)
-			draw_string_outline(f, en, "¡PARRY!", HORIZONTAL_ALIGNMENT_CENTER, 300, 30, 7, Color(0.05, 0.02, 0.0, minf(1.0, oro * 2.2) * 0.85))
-			draw_string(f, en, "¡PARRY!", HORIZONTAL_ALIGNMENT_CENTER, 300, 30, Color(1.0, 0.84, 0.42, minf(1.0, oro * 2.2)))
+			draw_string_outline(f, en, dice, HORIZONTAL_ALIGNMENT_CENTER, 300, 30, 7, Color(0.05, 0.02, 0.0, minf(1.0, oro * 2.2) * 0.85))
+			draw_string(f, en, dice, HORIZONTAL_ALIGNMENT_CENTER, 300, 30, Color(tinte, minf(1.0, oro * 2.2)))
 		if marca > 0.0:
 			var c: Color = Color(1.0, 0.18, 0.10, marca) if mato else Color(1, 1, 1, marca * 0.95)
 			var r: float = 13.0 + 7.0 * (1.0 - marca)

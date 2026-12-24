@@ -140,8 +140,8 @@ func _process(delta: float) -> void:
 			note_t -= delta
 			if note_t <= 0.0:
 				if _free_to_show():
-					main.tone(90, 0.6, 0.1)
-					main.hud.show_note("Una hoja clavada con un cuchillo", NOTE)
+					main.suena("tension")
+					main.hud.show_note("Una hoja clavada con un cuchillo", NOTE, "rebelde")
 				else:
 					note_t = 0.5
 		elif started and not cine_done and main.manda() and _free_to_show() and (_alive(writer) or _alive(leader)):
@@ -155,7 +155,7 @@ func _bars() -> void:
 	bars_ui.visible = main.hud.visible and not main.cine.active and not main.player.dead and not main.won and not main.hud.note_open
 	var p: Vector3 = main.player.global_position
 	var list: Array = [main.boss, writer, leader]
-	var y: float = 8.0 if main.touch_on else 54.0
+	var y: float = 96.0 if main.touch_on else 54.0         # en el celular, debajo de las monedas, las cuentas y las misiones
 	for i in range(rows.size()):
 		var b: Variant = list[i]
 		var r: Ui.Jefe = rows[i]

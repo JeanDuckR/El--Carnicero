@@ -1,7 +1,7 @@
 class_name Pasos
 extends Node3D
 ## Lo que se oye sin que nadie lo pida: los pasos de cada uno, el corazón cuando queda poca vida y la fábrica, que nunca está callada.
-## Los sonidos salen de herramientas/sonidos_pasos.py.
+## Los sonidos salen de herramientas/sonidos_pasos.py y el fondo de cada lugar, de herramientas/sonidos_fondo.py.
 
 const VERSIONES := {"paso": 4, "paso_patio": 4, "paso_madera": 3, "paso_agua": 3,
 	"paso_hielo": 3, "paso_carbon": 3, "paso_zombi": 3, "paso_sangre": 3, "paso_oro": 2, "paso_neon": 2, "paso_fantasma": 2}
@@ -14,6 +14,10 @@ const SIN_PIES := ["skibidi"]
 const OYE := 15.0                # hasta dónde se oyen los pasos de otros
 const ZANCADA := 1.15            # metros entre un paso y el siguiente
 const POCA := 0.30               # con menos de esta parte de la vida late el corazón
+## Cuánto eco hace cada lugar: [cuánto se oye, tamaño, cuánto lo apagan las cosas].
+const ECO := {"nave": [0.15, 0.66, 0.45], "sotano": [0.21, 0.76, 0.30], "tablas": [0.08, 0.40, 0.75], "atico": [0.13, 0.64, 0.60], "patio": [0.045, 0.85, 0.55], "arena": [0.14, 0.78, 0.45]}
+## El fondo de cada lugar y a cuántos dB va: el extractor, las calderas, el aire acondicionado, el viento en las tejas, los grillos, la lata.
+const FONDO := {"nave": -6.0, "sotano": -6.0, "tablas": -8.0, "atico": -5.0, "patio": -6.0, "arena": -9.0}
 
 var main: Node
 var voces: Array = []            # para los pasos de los demás; si están todas ocupadas, ese paso no se oye
@@ -23,6 +27,7 @@ var _t: float = 0.0
 var _late: float = 0.0
 var _amb: float = 14.0
 var _amb_ult: String = ""
+var aire: Dictionary = {}        # lugar -> [quien lo toca, cuánto suena de 0 a 1]
 
 func setup(m: Node) -> void:
 	main = m
@@ -31,13 +36,21 @@ func setup(m: Node) -> void:
 			main._stream("res://audio/sfx/%s%d.wav" % [k, i + 1])
 	for k in FABRICA + SUELTOS:
 		main._stream("res://audio/sfx/%s.wav" % k)
+	for k in Sonidos.todos():
+		main._stream(k)
 	for i in range(8):
 		var p := AudioStreamPlayer3D.new()
-		p.bus = "Efectos"
+		p.bus = "Sala"
 		p.unit_size = 3.2
 		p.max_distance = OYE + 4.0
 		add_child(p)
 		voces.append(p)
+	for k in FONDO:
+		var a := AudioStreamPlayer.new()
+		a.stream = main._stream("res://audio/sfx/fondo_%s.wav" % k)
+		a.bus = "Efectos"            # sin eco: ya lo trae
+		add_child(a)
+		aire[k] = [a, 0.0]
 
 func _uno(k: String) -> AudioStream:
 	var n: int = VERSIONES[k]
@@ -75,9 +88,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var dt: float = _t
 	_t = 0.0
+	var at: Vector3 = main.player.global_position
+	_aire(at, dt)
 	if main.cine.active or main.won:
 		return
-	var at: Vector3 = main.player.global_position
 	for e in main.enemies:
 		if not e.dead and e.visible and not e.kind in SIN_PIES:
 			_otro(e, e.model.vel, at, dt, 0.78 if e.kind in PESADOS else 1.0, "")
@@ -87,6 +101,40 @@ func _physics_process(delta: float) -> void:
 				_otro(c, c.velocity, at, dt, 1.0, str(c.look.get("skin", "")))
 	_corazon(dt)
 	_fabrica(dt, at)
+	_eco(at, dt)
+
+func _lugar(p: Vector3) -> String:
+	if main.endless.on:
+		return "arena"
+	if p.x > 115.0:
+		return "atico"
+	if p.x > 60.0:
+		return "tablas"
+	if p.x > 38.0:
+		return "sotano"
+	return "patio" if p.z > 20.6 else "nave"
+
+## El fondo se funde al pasar de un lugar a otro y se corre a un lado si te persiguen. Las escenas y el rincón traen el suyo.
+func _aire(at: Vector3, dt: float) -> void:
+	var aqui: String = _lugar(at) if main.started and not main.cine.active and main.musica.cual() in ["explorar", "persecucion"] else ""
+	for k in FONDO:
+		var a: Array = aire[k]
+		a[1] = move_toward(a[1], (0.5 if main.musica.persigue > 0.0 else 1.0) if k == aqui else 0.0, dt * 0.7)
+		if a[1] > 0.003:
+			a[0].volume_db = FONDO[k] + linear_to_db(a[1])
+			if not a[0].playing:
+				a[0].play(randf() * 20.0)
+		elif a[0].playing:
+			a[0].stop()
+
+## El eco cambia de a poco al pasar de un lugar a otro.
+func _eco(at: Vector3, dt: float) -> void:
+	var r: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index("Sala"), 0)
+	var q: Array = ECO[_lugar(at)]
+	var k: float = minf(1.0, dt * 3.0)
+	r.wet = lerpf(r.wet, q[0], k)
+	r.room_size = lerpf(r.room_size, q[1], k)
+	r.damping = lerpf(r.damping, q[2], k)
 
 func _otro(quien: Node3D, vel: Vector3, at: Vector3, dt: float, tono: float, piel: String) -> void:
 	var v: float = Vector2(vel.x, vel.z).length()

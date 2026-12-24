@@ -55,7 +55,6 @@ var canvas: Control
 var title_lbl: Label
 var help_lbl: Label
 var close_btn: Button
-var sounds: Dictionary = {}
 var _foto: TextureRect
 var _tapa: ColorRect            # negro que se aclara cuando la escena está lista
 var _velo: ColorRect            # y el que se aclara al volver al juego
@@ -86,8 +85,8 @@ func setup(m: Node) -> void:
 	vp3 = SubViewport.new()
 	vp3.own_world_3d = true
 	vp3.gui_disable_input = true
-	vp3.msaa_3d = Viewport.MSAA_2X
-	vp3.positional_shadow_atlas_size = 2048
+	vp3.msaa_3d = Viewport.MSAA_DISABLED if Patata.activo else Viewport.MSAA_2X
+	vp3.positional_shadow_atlas_size = 1024 if Patata.activo else 2048
 	vp3.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp3)
 	_foto = TextureRect.new()
@@ -192,7 +191,7 @@ func start(cual: String, on_win: Callable, cartel: String = "") -> void:
 	main.pausa(true)
 	if not main.selftest:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	snd(420, 0.08, 0.03)
+	main.sfx_ui("toma")
 	if id == "valvula":
 		_nube = suena("vapor", -9.0)
 
@@ -273,12 +272,6 @@ func _espia(dt: float) -> void:
 			_suelta_todo()
 
 # ---------------------------------------------------------------- reglas
-func snd(f: float, dur: float, vol: float) -> void:
-	var key: String = "%.0f_%.2f_%.3f" % [f, dur, vol]
-	if not sounds.has(key):
-		sounds[key] = Synth.saw(f, dur, vol)
-	_toca(sounds[key], 0.0, 1.0)
-
 func suena(cual: String, db: float = 0.0, tono: float = 1.0) -> AudioStreamPlayer:
 	if cual == "":
 		return null
@@ -304,8 +297,7 @@ func _solved() -> void:
 	ok = true
 	hold = false
 	suena(op.get("fin", ""))
-	snd(700, 0.1, 0.04)
-	snd(1050, 0.14, 0.035)
+	main.sfx_ui("mini_bien")
 	Mando.vibra(0.5, 0.9, 0.28)
 	if is_instance_valid(_nube):
 		create_tween().tween_property(_nube, "volume_db", -50.0, 0.5)
@@ -328,7 +320,7 @@ func press() -> void:
 		n += 1
 		flash = 0.3
 		Mando.vibra(0.3, 0.3, 0.10)
-		snd(880 + n * 170, 0.08, 0.04)
+		main.suena("mini_acierto", 0.0, 0.88 + n * 0.17, "menu")
 		suena(op.get("bien", ""), 0.0, 0.94 + n * 0.05)
 		if n >= need:
 			_solved()
@@ -340,7 +332,6 @@ func press() -> void:
 		shake = 0.32
 		Mando.vibra(0.0, 0.8, 0.22)
 		n = maxi(0, n - 1)
-		snd(90, 0.18, 0.05)
 		suena(op.get("mal", ""), -2.0)
 		_zone()
 	if escena != null:
@@ -421,7 +412,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if k == KEY_ESCAPE:
 		if ev.pressed and not ev.echo:
 			close(false)
-	elif k in [KEY_SPACE, KEY_E, KEY_ENTER, KEY_KP_ENTER]:
+	elif k in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER] or Controles.cual(ev) == "usar":
 		if not ev.pressed:
 			release()
 		elif not ev.echo:

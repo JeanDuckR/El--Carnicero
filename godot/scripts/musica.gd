@@ -37,7 +37,7 @@ func setup(m: Node) -> void:
 func cual() -> String:
 	if main.menus.en_vista() or (main.player.dead and (main.coop == null or main.coop.perdida)):
 		return "menu"
-	if main.won or main.gallery.in_room:
+	if main.won or main.gallery.in_room or (main.cine.active and main.cine.kind == "inicio"):      # esa escena trae la suya
 		return ""
 	return "persecucion" if persigue > 0.0 else "explorar"
 

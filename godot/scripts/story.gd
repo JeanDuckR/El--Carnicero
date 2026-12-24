@@ -263,7 +263,7 @@ func _toma(i: int, quien: int) -> void:
 
 func _avisa_toma(i: int, deja: int) -> void:
 	var it: Dictionary = items[i]
-	main.sfx_ui("pick")
+	main.sfx_ui("toma")
 	if deja >= 0:
 		main.hud.say("Tomas %s y dejas %s." % [item_name(i), item_name(deja)], 3.5)
 		return
@@ -411,9 +411,13 @@ func gen_on() -> void:
 
 func _gen(ya: bool = false) -> void:
 	gen = true
+	var andando: AudioStreamPlayer3D = _prende("gen_anda", Vector3(W.gen[0], 0.9, W.gen[1]), 15.0)
+	if not ya:                            # primero se oye arrancar
+		andando.volume_db = -60.0
+		create_tween().tween_property(andando, "volume_db", Sonidos.TABLA.gen_anda[1], 1.6).set_delay(3.2)
 	main.open_group("reja", ya)
 	main.set_power(true)
-	_cuenta(ya, "generator", "El generador ruge. Las rejas eléctricas se abrieron... y los gritos también.", 5.0)
+	_cuenta(ya, "generador", "El generador ruge. Las rejas eléctricas se abrieron... y los gritos también.", 5.0)
 
 func pad(c: int) -> void:
 	if held_key() == KEY_NAMES[c] and not pads[c]:
@@ -422,7 +426,7 @@ func pad(c: int) -> void:
 func _pad(c: int, ya: bool = false) -> void:
 	pads[c] = true
 	_caer(pad_nodes[c], 0.035, Vector3(-PI / 2.0, PI, 0.6 * (c - 1)), Vector3(0, 0, -0.22), ya)
-	_cuenta(ya, "door", "Abriste el candado %s. %s" % [PAD_NAMES[c], _after_door()] if main.coop == null else "El candado %s está abierto. %s" % [PAD_NAMES[c], _after_door()])
+	_cuenta(ya, "candado_cae", "Abriste el candado %s. %s" % [PAD_NAMES[c], _after_door()] if main.coop == null else "El candado %s está abierto. %s" % [PAD_NAMES[c], _after_door()])
 
 func cut() -> void:
 	if not chain_cut and has_tool("cutter"):
@@ -434,7 +438,7 @@ func _cut(ya: bool = false) -> void:
 	tw.tween_property(chain_node, "position:y", -2.4, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(chain_node.hide)
 	_ya(tw, ya)
-	_cuenta(ya, "door", "Las cadenas caen al suelo. " + _after_door())
+	_cuenta(ya, "candado_cae", "Las cadenas caen al suelo. " + _after_door())
 
 func mechanism() -> void:
 	if not gen:
@@ -448,7 +452,7 @@ func mechanism() -> void:
 
 func _mech(ya: bool = false) -> void:
 	mech = true
-	_cuenta(ya, "generator", "Los engranajes giran... la puerta del patio se abre.")
+	_cuenta(ya, "engranajes", "Los engranajes giran... la puerta del patio se abre.")
 	var tw := create_tween()
 	tw.tween_property(hojas[0], "rotation:y", -1.55, 1.6)
 	tw.parallel().tween_property(hojas[1], "rotation:y", 1.55, 1.6)
@@ -456,13 +460,17 @@ func _mech(ya: bool = false) -> void:
 	tw.parallel().tween_property(gears[0], "rotation:z", 5.0, 1.8)
 	tw.parallel().tween_property(gears[1], "rotation:z", -7.8, 1.8)
 	tw.tween_callback(door_patio.queue_free)
+	tw.tween_callback(func():
+		main.hoja_abierta([12.97, 19.7, 0.09, 1.45], 2.9)
+		main.hoja_abierta([15.94, 19.7, 0.09, 1.45], 2.9)
+		main.rehace_rumbo())
 	_ya(tw, ya)
 	for mi in Art.meshes(mech_light):
 		mi.material_override = Est.mat("luz_verde")
 
 func safe_try(v: String) -> bool:
 	if safe_open or v != code:
-		main.sfx_ui("deny")
+		main.sfx_ui("niega")
 		return false
 	main.hace("caja")
 	return true
@@ -472,7 +480,7 @@ func _safe(ya: bool = false) -> void:
 	var tw := create_tween()
 	tw.tween_property(safe_door, "rotation:y", -1.7, 0.7)
 	_ya(tw, ya)
-	_cuenta(ya, "door", "Clic. La caja fuerte se abre.")
+	_cuenta(ya, "caja_fuerte", "Clic. La caja fuerte se abre.")
 
 func open_chest() -> void:
 	if chest_open:
@@ -488,7 +496,7 @@ func _chest(ya: bool = false) -> void:
 	tw.tween_property(chest_lid, "rotation:x", -1.45, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_ya(tw, ya)
 	_caer(chest_lock, 0.03, Vector3(-PI / 2.0, PI, 0.7), Vector3(0.30, 0, -0.16), ya)
-	_cuenta(ya, "door", "El candado salta. Dentro del baúl brilla algo dorado.")
+	_cuenta(ya, "candado_cae", "El candado salta. Dentro del baúl brilla algo dorado.")
 
 func remove_boards() -> void:
 	if boards:
@@ -501,7 +509,7 @@ func remove_boards() -> void:
 func _boards(ya: bool = false) -> void:
 	boards = true
 	_caer(boards_node, 0.085, Vector3(0, 0.35, 0), Vector3.ZERO, ya)
-	_cuenta(ya, "door", "Las tablas ceden. Baja una escalera plegable desde el ático.")
+	_cuenta(ya, "escalera", "Las tablas ceden. Baja una escalera plegable desde el ático.")
 
 func open_lab() -> void:
 	if lab_open:
@@ -514,7 +522,7 @@ func open_lab() -> void:
 func _lab(ya: bool = false) -> void:
 	lab_open = true
 	main.open_group("lab", ya)
-	_cuenta(ya, "door", "Bip. La puerta del laboratorio se desliza.")
+	_cuenta(ya, "puerta_lab", "Bip. La puerta del laboratorio se desliza.")
 
 func vials() -> void:
 	if not fiebre:
@@ -529,7 +537,7 @@ func _vials(ya: bool = false) -> void:
 	main.player.mhp += 20.0
 	if not main.player.dead:
 		main.player.hp = main.player.mhp
-	_cuenta(ya, "break", "Rompes los frascos de la cepa F-7. En el estante hay una jeringa con suero: te la inyectas. +20 de vida máxima." if main.coop == null else "La cepa F-7 está destruida. En el estante había suero para todos: +20 de vida máxima.", 6.0)
+	_cuenta(ya, "jeringa", "Rompes los frascos de la cepa F-7. En el estante hay una jeringa con suero: te la inyectas. +20 de vida máxima." if main.coop == null else "La cepa F-7 está destruida. En el estante había suero para todos: +20 de vida máxima.", 6.0)
 
 func valve_count() -> int:
 	var n: int = 0
@@ -556,11 +564,11 @@ func _valve(i: int, ya: bool = false) -> void:
 	valve_nodes[i].get_parent().add_child(ok)
 	var n: int = valve_count()
 	if n < 3:
-		_cuenta(ya, "door", "Válvula abierta (%d/3)." % n)
+		_cuenta(ya, "agua_corre", "Válvula abierta (%d/3)." % n)
 	elif gen:
-		_cuenta(ya, "door", "Las tres válvulas abiertas. La bomba empieza a drenar el pasillo.")
+		_cuenta(ya, "agua_corre", "Las tres válvulas abiertas. La bomba empieza a drenar el pasillo.")
 	else:
-		_cuenta(ya, "door", "Las tres válvulas abiertas, pero la bomba no tiene energía. Arranca el generador.")
+		_cuenta(ya, "agua_corre", "Las tres válvulas abiertas, pero la bomba no tiene energía. Arranca el generador.")
 
 func _seco() -> void:
 	drain = 1.0
@@ -583,7 +591,7 @@ func _card(ya: bool = false) -> void:
 	if card_drop != null:
 		card_drop.queue_free()
 		card_drop = null
-	_cuenta(ya, "pick", "Tienes la tarjeta del capataz. Úsala en el panel de la torre de vigilancia.", 5.0)
+	_cuenta(ya, "toma", "Tienes la tarjeta del capataz. Úsala en el panel de la torre de vigilancia.", 5.0)
 
 func panel_use() -> void:
 	if alarm:
@@ -594,8 +602,18 @@ func panel_use() -> void:
 		return
 	main.hace("panel")
 
+## Algo que queda sonando en su lugar mientras está prendido.
+func _prende(n: String, at: Vector3, hasta: float) -> AudioStreamPlayer3D:
+	var p: AudioStreamPlayer3D = main.suena_siempre(self, "res://audio/sfx/%s.wav" % n, Sonidos.TABLA[n][1], Sonidos.TABLA[n][3], hasta)
+	p.position = at
+	return p
+
+var _sirena: AudioStreamPlayer3D
 func _panel(ya: bool = false) -> void:
 	alarm = true
+	if gate_p < 1.0:
+		_sirena = _prende("alarma", Vector3(15.0, 5.0, 36.0), 60.0)       # avisa fuerte y después deja oír lo demás
+		_sirena.create_tween().tween_property(_sirena, "volume_db", Sonidos.TABLA.alarma[1] - 9.0, 3.0).set_delay(7.0)
 	main.open_group("casetapuerta", ya)
 	if not ya:
 		_say("¡ALARMA! El portón se está abriendo... ¡resiste hasta que se abra!", 6.0)
@@ -780,7 +798,7 @@ func tick(delta: float) -> void:
 		zap = 1.3
 		main.player.inv = 0.0
 		main.player.hurt(6.0, p, null, "", false, main.player.NADA)
-		main.sfx_ui("zap")
+		main.suena("electrico")
 		_say("¡El agua está electrificada!", 2.5)
 	# portón
 	if alarm and gate_p < 1.0:
@@ -789,7 +807,13 @@ func tick(delta: float) -> void:
 			gate_visual.position.x = 15.0 - gate_p * 5.8
 		if gate_p >= 1.0:
 			main.open_group("porton")
+			main.suena_en("porton_cierra", Vector3(12.0, 1.5, 36.0), 2.0)
 			_say("¡El portón está abierto! ¡Corre!", 5.0)
+	if _sirena != null and gate_p >= 1.0:
+		var fin := _sirena.create_tween()
+		fin.tween_property(_sirena, "volume_db", -60.0, 2.5)
+		fin.tween_callback(_sirena.queue_free)
+		_sirena = null
 	if gate_p >= 1.0 and not main.won and main.manda() and main.jugadores().any(func(o): return not o.dead and o.global_position.z > 36.3 and o.global_position.x > 11.0 and o.global_position.x < 19.0):
 		main.win()
 	mis_t -= delta

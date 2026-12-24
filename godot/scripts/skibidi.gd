@@ -7,7 +7,7 @@ var rage: bool = false
 var flush_t: int = 0        # pasos que faltan para la descarga (aviso)
 var flush_cd: int = 300
 var summon_cd: int = 420
-var mark: Node3D
+var mark: MeshInstance3D
 var n: int = 0
 
 func setup(m: Node, k: String, st: Dictionary, pos: Vector3) -> void:
@@ -49,11 +49,11 @@ func _physics_process(delta: float) -> void:
 	n += 1
 	var notes: Array = main.endless.data.skn
 	if n % 12 == 0 and global_position.distance_to(main.player.global_position) < 30.0:
-		main.tone(float(notes[(n / 12) % notes.size()]) * 0.5, 0.16, 0.035)
+		main.suena_en("corneta", global_position + Vector3(0, 1.6, 0), 0.0, float(notes[(n / 12) % notes.size()]) * 0.5 / 440.0)
 	if flush_t > 0:
 		flush_t -= 1
 		mark.position = Vector3(global_position.x, 0.06, global_position.z)
-		mark.get_child(1).scale = Vector3.ONE * maxf(0.02, 1.0 - flush_t / 70.0) * RADIO
+		Magia.llena(mark, 1.0 - flush_t / 70.0)
 		if flush_t == 0:
 			_flush()
 	if titere:
@@ -75,20 +75,16 @@ func _physics_process(delta: float) -> void:
 func _furia() -> void:
 	rage = true
 	main.endless.banner("SKIBIDI SE ENFURECE", "corre y llama a más ayuda")
-	main.tone(80, 0.8, 0.14)
+	main.suena_en("furia", global_position)
 
 func _warn() -> void:
 	_clear_mark()
 	flush_t = 70
-	mark = Node3D.new()
-	var rim: MeshInstance3D = main.hazards.floor_mark(main.hazards.ring_mesh(0.945), Color(1.0, 0.19, 0.06, 0.9))
-	rim.scale = Vector3(RADIO, 1.0, RADIO)
-	mark.add_child(rim)
-	mark.add_child(main.hazards.floor_mark(main.hazards.ring_mesh(0.0), Color(1.0, 0.29, 0.13, 0.4)))
+	mark = Magia.marca(Magia.AVISO, Color(1.0, 0.10, 0.03), Vector2(RADIO, RADIO))
 	mark.position = Vector3(global_position.x, 0.06, global_position.z)
 	main.add_child(mark)
 	main.hud.say("¡SKIBIDI va a tirar la cadena! ¡Sal del círculo!", 1.6)
-	main.tone(110, 0.5, 0.14)
+	main.suena_en("gorgoteo", global_position)
 
 # cada pantalla se ocupa de su jugador
 func _flush() -> void:
@@ -98,7 +94,7 @@ func _flush() -> void:
 		main.player.hurt(dmg * 1.3, global_position, self, "", false, main.player.FRENA)
 	main.hazards.wave(global_position, 1.8, Color(0.35, 0.7, 1.0))
 	main.hazards.puff(global_position + Vector3(0, 0.4, 0), 16)
-	main.tone(60, 0.7, 0.16)
+	main.suena_en("cisterna", global_position)
 	main.player.shake = maxf(main.player.shake, 0.9)
 
 func _summon() -> void:

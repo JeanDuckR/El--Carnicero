@@ -18,6 +18,8 @@ Juego de terror y acción en primera persona, gratis, para **Windows** y **Andro
 
 La primera vez, Windows puede mostrar «Windows protegió su PC», porque el juego no lleva una firma pagada: *Más información* → *Ejecutar de todas formas*.
 
+La primera carga prepara los gráficos y puede tardar más de un minuto. Las siguientes, unos segundos.
+
 > [!WARNING]
 > Violencia, sangre, sustos y destellos de luz. Los destellos y el temblor de la cámara se bajan en **Ajustes → Imagen**. No es para niños.
 
@@ -35,11 +37,14 @@ La primera vez, Windows puede mostrar «Windows protegió su PC», porque el jue
 </table>
 
 - **Historia.** Una fábrica de varios pisos con prisioneros que liberar, notas que leer, minijuegos para abrir paso y más de un final. Se guarda sola.
-- **Endless.** Oleadas sin fin en una arena, con armería, armaduras, magia, jefe cada tanto y tabla de puntajes.
+- **Endless.** Oleadas sin fin en una arena, una especial cada cinco, con armería, armaduras, magia y tabla de puntajes. En la 100 te espera un jefe.
 - **Cooperativo de 2 a 6 jugadores**, en línea con un código de sala o en la misma Wi-Fi. Sirve para la historia y para Endless, y pueden jugar juntos PC y celular.
 - **Bloqueo y parry.** Cada arma frena distinto según su tamaño. Si bloqueas justo antes del golpe, lo devuelves.
+- **Sigilo.** Agachado te descubren desde más cerca, y el golpe a quien no te vio llegar hace el doble de daño. Si te ven, gritan y te persiguen de una sala a otra.
 - **Siete pieles** para tu cerdo, cada una con su delantal, sus pisadas y su sonido: el de hielo congela el suelo que pisa.
+- **Notas con autor.** Al leer una, a un lado de la hoja se asoma la caricatura de quien la escribió y te la lee en voz alta.
 - **Teclado, mando y pantalla táctil.** Reconoce mandos de Xbox, PlayStation y Nintendo, y cambia solo entre mando y teclado.
+- **Controles a tu gusto.** Cambias las teclas, los botones del ratón y los del mando. En el celular eliges entre pocos botones o todos a la vista, y pones cada uno donde quieras y del tamaño que quieras.
 
 ## Controles
 
@@ -59,6 +64,8 @@ La primera vez, Windows puede mostrar «Windows protegió su PC», porque el jue
 | Tienda (Endless) | `B` | `X` en el descanso | Tocar Tienda |
 | Pausa | `Esc` | `Menu` | Botón de pausa |
 
+Estos son los de fábrica: se cambian en **Ajustes → Controles**. La columna del celular es la del diseño cómodo; con el clásico, agacharse, comer, correr, soltar y la linterna tienen su propio botón.
+
 Pantalla completa: `F11` o `Alt + Enter`.
 
 ## Jugar con amigos
@@ -71,10 +78,10 @@ En la misma Wi-Fi también se puede jugar sin internet. El servidor en línea es
 
 ## Requisitos
 
-- **Windows 10 u 11 de 64 bits**, tarjeta de video con OpenGL 3.3 (alcanza con una integrada), 4 GB de memoria y 1,5 GB libres.
-- **Android 7 o superior** y 1,5 GB libres.
+- **Windows 10 u 11 de 64 bits**, tarjeta de video con OpenGL 3.3 (alcanza con una integrada), 8 GB de memoria y 1,5 GB libres en el disco. Con 4 GB se usa el **modo patata**, que se prende solo; conviene cerrar los demás programas. Con 2 GB no alcanza.
+- **Android 7 o superior**, 4 GB de memoria y 1,5 GB libres.
 
-Si va lento: **Ajustes → Imagen → Calidad gráfica → Baja**.
+Si va lento: **Ajustes → Imagen → Calidad gráfica → Baja**. Si se traba por falta de memoria, elige **Patata** y vuelve a abrir el juego.
 
 ## Abrir el proyecto
 

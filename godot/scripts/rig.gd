@@ -14,7 +14,7 @@ const KINDS := {
 	"escopeta": ["escopeta", "reposo_escopeta"], "explosivo": ["explosivo", "explosivo_reposo"],
 	"brujo_f": ["brujo", "reposo_brujo"], "brujo_h": ["brujo", "reposo_brujo"], "brujo_t": ["brujo", "reposo_brujo"], "brujo_a": ["brujo", "reposo_brujo"],
 	"jefe": ["jefe", "jefe_reposo", "cerdo_empujar", "cerdo_alzar"], "lider": ["lider", "lider_guardia"], "escritor": ["escritor", "escritor_guardia"],
-	"preso": ["preso", "preso_encerrado"], "cerdo": ["cerdo", "reposo", "armado_*", "reposo_arma"], "playa": ["playa", "playa_descansa"], "skibidi": ["skibidi", "skibidi_reposo"],
+	"preso": ["preso", "preso_encerrado"], "cerdo": ["cerdo", "reposo", "armado_*", "reposo_arma", "civil_pica"], "playa": ["playa", "playa_descansa"], "skibidi": ["skibidi", "skibidi_reposo"],
 	# los de la escena poscréditos (noticias.gd)
 	"conductora": ["conductora", "conductora_espera"], "vendedor": ["cerdo", "reposo", "civil_*", "turba_*", "mazo_guardia", "mazo_caminar", "mazo_ataque1", "mazo_ataque2"],
 	"dona": ["cerdo", "reposo", "civil_*", "turba_*", "garrote_guardia", "garrote_caminar", "garrote_ataque1", "garrote_ataque2"],

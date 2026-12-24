@@ -22,9 +22,7 @@ var blocked: int = 0
 var warn_t: int = 0
 var tick_n: int = 0
 var projs: Array = []
-var fx: Array = []
 var shield_node: Node3D
-var _mats: Dictionary = {}
 
 func setup(e: Node) -> void:
 	ed = e
@@ -43,10 +41,8 @@ func reset() -> void:
 	slowed = 0
 	for p in projs:
 		p.n.queue_free()
-	for f in fx:
-		f.n.queue_free()
 	projs = []
-	fx = []
+	main.hazards.magia.limpia()
 	_show_shield()
 
 # ---------------------------------------------------------------- equipo
@@ -135,7 +131,7 @@ func incoming(d: float, from: Vector3, el: String, melee: bool, src: Node) -> fl
 	if el == "" and s.dg > 0.0 and randf() < s.dg:
 		p.inv = 0.35
 		main.hud.say("¡Esquivado!", 0.8)
-		main.tone(1200, 0.08, 0.04)
+		main.suena("esquiva")
 		return 0.0
 	var r: float = float(s.er.get(el, s.mr)) if el != "" else float(s.ph)
 	var to: Vector3 = from - p.global_position
@@ -146,7 +142,7 @@ func incoming(d: float, from: Vector3, el: String, melee: bool, src: Node) -> fl
 		if b > 0.0:
 			r += b
 			blocked = 8
-			main.tone(700 if el != "" else 320, 0.1, 0.06)
+			main.suena("escudo_magia" if el != "" else "escudo")
 		if sh.has("rf") and melee and src != null and not src.dead:
 			src.take_damage(d * float(sh.rf), p.global_position, 0.0)
 	r = minf(0.85, r)
@@ -177,7 +173,7 @@ func _damage(e: Node, a: float, from: Vector3, knock: float = 1.5, stun: float =
 		return false
 	e.take_damage(a, from, knock, stun)
 	if not e.dead:
-		main.sfx_hit(e.global_position)
+		main.sfx_hit(e)
 	return true
 
 func _wall(a: Vector3, b: Vector3) -> bool:
@@ -191,7 +187,7 @@ func cast(k: String, w: Dictionary) -> void:
 		if warn_t <= 0:
 			main.hud.say("Sin maná: espera a que se recargue.", 1.5)
 			warn_t = 90
-		main.tone(150, 0.1, 0.05)
+		main.suena("sin_mana")
 		p.atk_cd = 10.0 / 60.0
 		return
 	if magic:
@@ -200,17 +196,17 @@ func cast(k: String, w: Dictionary) -> void:
 	main.cuento(["mag", k, p.global_position, snappedf(p.yaw, 0.001)])
 	var el: String = str(w.get("mag", ""))
 	var mul: float = p.dmg_mul * p.str_mul * (1.0 + float(gst().ed.get(el, gst().md)) if magic else 1.0)
-	_cast_sound(el)
-	_lanza(w, el, p.global_position, p.yaw, mul, false)
+	_lanza(w, el, p.global_position, p.yaw, mul, false, p.cleaver)
 
 ## La magia (o el virote) de un compañero: se ve igual, pero el daño lo cuenta su pantalla.
 func ajeno(c: Node, k: String, from: Vector3, giro: float) -> void:
 	if not main.W.pw.has(k) or not main.W.pw[k].has("k"):
 		return
 	c.golpea()
-	_lanza(main.W.pw[k], str(main.W.pw[k].get("mag", "")), from, giro, 0.0, true)
+	_lanza(main.W.pw[k], str(main.W.pw[k].get("mag", "")), from, giro, 0.0, true, c.model)
 
-func _lanza(w: Dictionary, el: String, from: Vector3, giro: float, mul: float, ajeno_: bool) -> void:
+## arma: los brazos o el personaje que la tiene, para que se vea salir de la punta.
+func _lanza(w: Dictionary, el: String, from: Vector3, giro: float, mul: float, ajeno_: bool, arma: Node) -> void:
 	var u := Vector3(-sin(giro), 0, -cos(giro))
 	if w.k == "line":
 		_quake(from, u, w, mul, ajeno_)
@@ -218,9 +214,10 @@ func _lanza(w: Dictionary, el: String, from: Vector3, giro: float, mul: float, a
 	var pos: Vector3 = Vector3(from.x + u.x * 0.5, 1.3, from.z + u.z * 0.5)
 	var o: Dictionary = {"k": w.k, "w": w, "el": el, "enemy": false, "ajeno": ajeno_, "v": u * float(w.v), "mul": mul,
 		"life": int(w.get("life", round(16.0 / float(w.v)))), "pc": int(w.get("pc", 1)), "hit": {}, "t": 0, "dead": false}
-	o["n"] = _proj_mesh(o)
+	o["n"] = main.hazards.magia.proyectil(o)
 	o.n.position = Vector3(pos.x, 0.0 if w.k == "torn" else pos.y, pos.z)
 	projs.append(o)
+	main.hazards.magia.sale(o, arma)
 	if _wall(from, pos):
 		o.n.position = Vector3(from.x, o.n.position.y, from.z)
 		_end(o)
@@ -237,91 +234,10 @@ func lanza_orbe(e: Node, a: float) -> void:
 		return
 	var u := Vector3(cos(a), 0, sin(a))
 	var o: Dictionary = {"k": "orb", "el": e.element, "enemy": true, "v": u * 0.17, "dmg": e.dmg, "src": e, "life": 85, "t": 0, "dead": false}
-	o["n"] = _proj_mesh(o)
+	o["n"] = main.hazards.magia.proyectil(o)
 	o.n.position = Vector3(e.global_position.x + u.x * 0.5, 1.25, e.global_position.z + u.z * 0.5)
 	projs.append(o)
-	main.tone({"f": 260, "h": 900, "t": 140, "a": 600}[e.element], 0.2, 0.05)
-
-func _cast_sound(el: String) -> void:
-	main.tone({"": 300, "f": 240, "h": 1100, "t": 120, "a": 700}[el], 0.16, 0.06)
-
-func _mat(el: String, kind: String) -> StandardMaterial3D:
-	var key: String = el + kind
-	if _mats.has(key):
-		return _mats[key]
-	var c: Color = EL_COLOR.get(el, Color(0.78, 0.69, 0.5))
-	var m: StandardMaterial3D
-	if kind == "spike":
-		m = Tipos.solido(Color(0.42, 0.29, 0.16), 0.9)
-	elif kind == "core":
-		m = Tipos.plano(c)
-	else:
-		m = Tipos.suma(Color(c.r, c.g, c.b, 0.32 if kind == "torn" else 0.38))
-	_mats[key] = m
-	return m
-
-func _mi(parent: Node3D, mesh: Mesh, m: Material, pos: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	return mi
-
-func _ball(r: float) -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = r
-	s.height = r * 2.0
-	s.radial_segments = 10
-	s.rings = 6
-	return s
-
-func _cone(top: float, bottom: float, h: float, seg: int = 8, caps: bool = true) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = h
-	c.radial_segments = seg
-	c.rings = 1
-	c.cap_top = caps
-	c.cap_bottom = caps
-	return c
-
-func _proj_mesh(o: Dictionary) -> Node3D:
-	var g := Node3D.new()
-	add_child(g)
-	var el: String = o.el
-	if o.k == "torn":
-		_mi(g, _cone(0.95, 0.05, 2.3, 14, false), _mat(el, "torn"), Vector3(0, 1.15, 0))
-		_mi(g, _cone(0.57, 0.03, 1.95, 12, false), _mat(el, "torn"), Vector3(0, 1.0, 0))
-	elif el == "":
-		var b := _mi(g, _cone(0.014, 0.014, 0.55, 6), _mat("", "core"))
-		b.rotation.x = PI / 2.0
-		g.rotation.y = atan2(o.v.x, o.v.z)
-	else:
-		var core := _mi(g, _ball(0.09), _mat(el, "core"))
-		if el == "t":
-			(core.mesh as SphereMesh).radial_segments = 5
-			(core.mesh as SphereMesh).rings = 2
-			core.scale = Vector3.ONE * 1.4
-		elif el == "h":
-			core.scale = Vector3(0.7, 0.7, 2.0)
-			core.rotation.y = atan2(o.v.x, o.v.z)
-		var gl := _mi(g, _ball(0.24), _mat(el, "glow"))
-		if o.enemy or o.k == "ball" or o.k == "nova":
-			gl.scale = Vector3.ONE * 1.5
-	return g
-
-func _boom(x: float, z: float, el: String, r: float) -> void:
-	var m: StandardMaterial3D = _mat(el, "boom").duplicate()
-	var mi := _mi(self, _ball(1.0), m, Vector3(x, 1.0, z))
-	mi.scale = Vector3.ONE * 0.2
-	fx.append({"n": mi, "t": 0, "max": 22, "k": "boom", "r": r})
-	main.hazards.puff(Vector3(x, 0.8, z), 6 if el == "h" else 10)
-	main.tone(300 if el == "h" else 70, 0.5, 0.12)
-	if Vector2(main.player.global_position.x - x, main.player.global_position.z - z).length() < 8.0:
-		main.player.shake = maxf(main.player.shake, 0.5)
+	main.hazards.magia.sale(o, e.model)
 
 func _end(o: Dictionary) -> void:
 	if o.dead:
@@ -330,7 +246,13 @@ func _end(o: Dictionary) -> void:
 	var at: Vector3 = o.n.position
 	if o.k == "ball" or o.k == "nova":
 		var r: float = o.w.R
-		_boom(at.x, at.z, o.el, r)
+		if o.el == "h":
+			main.hazards.magia.helada(at, r)
+		else:
+			main.hazards.magia.explosion(Vector3(at.x, 1.0, at.z), r)
+		var cerca: float = Vector2(main.player.global_position.x - at.x, main.player.global_position.z - at.z).length()
+		if cerca < 8.0:
+			main.player.shake = maxf(main.player.shake, 0.5)
 		for e in ([] if o.ajeno else ed.main.enemies):
 			var d: float = Vector2(e.global_position.x - at.x, e.global_position.z - at.z).length()
 			if e.dead or d > r or _wall(at, e.global_position):
@@ -341,14 +263,16 @@ func _end(o: Dictionary) -> void:
 				elif o.el == "h":
 					_efecto(e, "frozen", 2.5)
 	else:
-		main.hazards.spark(at, 5, EL_COLOR.get(o.el, Color(0.9, 0.8, 0.6)))
+		main.hazards.magia.choca(at, o.el, 1.2 if o.enemy else 0.85)
 
 func _hit(o: Dictionary, e: Node) -> void:
 	var from: Vector3 = e.global_position - o.v.normalized()
 	var knock: float = 10.0 if o.el == "t" else (4.5 if o.el == "a" else 1.5)
 	if not _damage(e, float(o.w.dmg) * o.mul, from, knock):
 		return
-	if o.el == "f":
+	if o.el == "":
+		main.suena_en("carne", e.global_position)
+	elif o.el == "f":
 		_efecto(e, "burn", 180)
 	elif o.el == "h":
 		_efecto(e, "slowed", 180)
@@ -359,19 +283,15 @@ func _quake(from: Vector3, u: Vector3, w: Dictionary, mul: float, ajeno_: bool =
 	while length < float(w.L) and not _wall(from, from + u * (length + 0.4)):
 		length += 0.4
 	var s: float = 0.9
-	var i := 0
+	var lugares: Array = []
 	while s <= length:
-		var spike := _mi(self, _cone(0.0, 0.17, 0.95, 6), _mat("t", "spike"), from + u * s + Vector3(randf_range(-0.15, 0.15), 0.0, randf_range(-0.15, 0.15)))
-		spike.position.y = 0.47
-		spike.rotation = Vector3(randf_range(-0.2, 0.2), randf() * 3.0, randf_range(-0.2, 0.2))
-		spike.scale.y = 0.01
-		fx.append({"n": spike, "t": -i * 2, "max": 46, "k": "spike"})
+		lugares.append(from + u * s + Vector3(randf_range(-0.15, 0.15), 0.0, randf_range(-0.15, 0.15)))
 		s += 0.7
-		i += 1
-	main.hazards.puff(from + u * (length * 0.5) + Vector3(0, 0.3, 0), 8)
+	if not lugares.is_empty():
+		main.hazards.magia.puas(from, u, lugares, 1.15)
+		main.hazards.magia.zumba("t", true, null if not ajeno_ else from + Vector3(0, 1.3, 0))
 	if ajeno_:
 		return
-	main.tone(55, 0.5, 0.14)
 	main.player.shake = maxf(main.player.shake, 0.35)
 	for e in main.enemies:
 		if e.dead:
@@ -408,7 +328,6 @@ func tick() -> void:
 		shield_node.rotation.y = 0.8 - b * 0.35
 	_tick_projs()
 	_tick_status()
-	_tick_fx()
 
 func _tick_projs() -> void:
 	var p = main.player
@@ -438,8 +357,7 @@ func _tick_projs() -> void:
 							main.coop.pide(["arrastra", e.id, roundi(d.normalized().x * 21.0), roundi(d.normalized().z * 21.0)])
 					if o.t % 6 == 0:
 						_damage(e, float(w.dmg) * 6.0 * o.mul, o.n.position, 0.0)
-			o.n.get_child(0).rotation.y += 0.35
-			o.n.get_child(1).rotation.y -= 0.5
+			main.hazards.magia.vuela(o)
 			o.n.scale = Vector3.ONE * maxf(0.01, minf(1.0, minf(o.t / 10.0, o.life / 12.0)))
 			if o.life <= 0:
 				o.dead = true
@@ -448,6 +366,7 @@ func _tick_projs() -> void:
 			_end(o)
 			continue
 		o.n.position = next
+		main.hazards.magia.vuela(o)
 		if o.enemy:
 			for j in main.jugadores():
 				if j.dead or Vector2(j.global_position.x - next.x, j.global_position.z - next.z).length() >= 0.5:
@@ -468,7 +387,7 @@ func _tick_projs() -> void:
 						break
 					if not o.ajeno:
 						_hit(o, e)
-					main.hazards.spark(next, 5, EL_COLOR.get(o.el, Color(0.9, 0.8, 0.6)))
+					main.hazards.magia.choca(next, o.el, 0.85)
 					o.pc -= 1
 					if o.pc <= 0:
 						o.dead = true
@@ -477,7 +396,7 @@ func _tick_projs() -> void:
 			_end(o)
 	for i in range(projs.size() - 1, -1, -1):
 		if projs[i].dead:
-			projs[i].n.queue_free()
+			main.hazards.magia.suelta(projs[i])
 			projs.remove_at(i)
 
 # llamas, hielo y escarcha sobre los enemigos
@@ -500,43 +419,21 @@ func _tick_status() -> void:
 
 func _mark(e: Node, k: String, show: bool) -> void:
 	var n: Node3D = e.fx_nodes.get(k)
+	var magia: Magia = main.hazards.magia
 	if n == null:
 		if not show:
 			return
-		n = Node3D.new()
-		e.add_child(n)
+		n = magia.encima(e, k)
+		n.visible = false
 		e.fx_nodes[k] = n
-		if k == "burn":
-			for i in range(3):
-				_mi(n, _cone(0.0, 0.14, 0.5, 6), _mat("f", "glow"), Vector3((i - 1) * 0.18, 1.1 + (i % 2) * 0.25, -0.05))
-		elif k == "ice":
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.9, 2.0, 0.9)
-			_mi(n, bm, _mat("h", "boom"), Vector3(0, 1.0, 0))
-		else:
-			var ring: MeshInstance3D = main.hazards.floor_mark(main.hazards.ring_mesh(0.64), Color(0.6, 0.87, 1.0, 0.6))
-			ring.scale = Vector3(0.62, 1.0, 0.62)
-			ring.position.y = 0.06
-			n.add_child(ring)
-	n.visible = show
-	if show and k == "burn":
-		for i in range(n.get_child_count()):
-			n.get_child(i).scale.y = 0.7 + 0.5 * absf(sin(tick_n * 0.4 + i * 2.0))
-
-func _tick_fx() -> void:
-	for i in range(fx.size() - 1, -1, -1):
-		var f: Dictionary = fx[i]
-		f.t += 1
-		var k: float = float(f.t) / float(f.max)
-		if f.k == "boom":
-			f.n.scale = Vector3.ONE * (0.3 + f.r * minf(1.0, k * 1.6))
-			f.n.material_override.albedo_color.a = 0.42 * (1.0 - clampf(k, 0.0, 1.0))
-		else:
-			var up: float = 0.0 if f.t < 0 else (f.t / 6.0 if f.t < 6 else (maxf(0.0, (f.max - f.t) / 12.0) if f.t > f.max - 12 else 1.0))
-			f.n.scale.y = maxf(0.01, up)
-		if f.t >= f.max:
-			f.n.queue_free()
-			fx.remove_at(i)
+	if n.visible != show:
+		n.visible = show
+		if k != "burn":
+			magia.escarcha(e.model, 1.0 if e.frozen > 0.0 else (0.45 if e.slowed > 0 else 0.0))
+		if k == "ice" and not show:
+			magia.descongela(e.global_position)
+	if show and k == "burn" and tick_n % 6 == 0:
+		main.hazards.ember(e.global_position + Vector3(randf_range(-0.25, 0.25), randf_range(0.7, 1.4), randf_range(-0.25, 0.25)))
 
 # ---------------------------------------------------------------- compras
 ## "a:cuero" armadura, "s:madera" escudo, "x:botas" accesorio, "w:hacha" arma
@@ -566,7 +463,7 @@ func buy(key: String, luego: Callable = Callable()) -> bool:
 			return false
 		main.paga(int(it.p), func():
 			bought[key] = true
-			main.sfx_ui("buy")
+			main.sfx_ui("compra")
 			main.hud.say("Equipado: %s." % it.n, 2.0)
 			_ponte(key)
 			if luego.is_valid():

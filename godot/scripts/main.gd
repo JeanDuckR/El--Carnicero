@@ -23,10 +23,16 @@ const MINIGAMES := {"Arrancar el generador": "gen", "Abrir el candado": "candado
 	"Forzar el baúl": "baul", "Pasar la tarjeta": "tarjeta", "Destruir las muestras": "muestras", "Girar la válvula": "valvula", "Usar el panel del portón": "panel"}
 const ENDINGS := {"fuga": "La fuga", "revolucion": "La revolución", "carnicero": "El carnicero"}
 const HUMANOS := ["basic", "club", "navaja", "cuchillo", "mazo", "pistola", "escopeta"]
+const CERDOS := ["jefe", "traje", "trajep"]
 
 var W: Dictionary = {}
 var walls_data: Array = []
 var floors: Array = []
+var rumbo := Rumbo.new()       # por dónde caminan los que te persiguen
+var _grito: int = -9000        # cuándo gritó el último que te vio
+const CALMA := 45.0
+var calma: float = 0.0         # segundos que quedan del comienzo tranquilo; se acaba antes si alguien se aleja o dispara
+var calma_de: Vector3
 var floor_rect: Dictionary = {}
 var floor_name: String = ""
 var player: CharacterBody3D
@@ -69,9 +75,12 @@ var touch: CanvasLayer
 var mando: Mando
 var calidad: Calidad
 var only_mando: bool = false
+var only_controles: bool = false
+var only_notas: bool = false
 var only_guardado: bool = false
 var only_touch: bool = false
 var only_speed: bool = false
+var only_memoria: bool = false
 var progress: CanvasLayer
 var account: Node
 var guardado: Guardado           # la partida de la historia, para seguirla después
@@ -118,6 +127,7 @@ func _ready() -> void:
 	elif anim_dir == "" and not Array(args).any(func(a): return a.begins_with("--animaciones")):
 		_ui_scale(1.0)
 	Ajustes.prepara(Carga.en_prueba())
+	Controles.celular = touch_on
 	Ui.vestir()
 	_limitador()
 	_cantores()
@@ -132,6 +142,7 @@ func _ready() -> void:
 	salas.setup()
 	_build_floors()
 	_build_walls()
+	rehace_rumbo()
 	_build_lamps()
 	_dress()
 	player = CharacterBody3D.new()
@@ -201,11 +212,20 @@ func _ready() -> void:
 		elif a == "--mando":
 			only_mando = true
 			selftest = true
+		elif a == "--controles":
+			only_controles = true
+			selftest = true
+		elif a == "--notas":
+			only_notas = true
+			selftest = true
 		elif a == "--endless":
 			only_endless = true
 			selftest = true
 		elif a == "--ritmo":
 			only_speed = true
+			selftest = true
+		elif a == "--memoria":
+			only_memoria = true
 			selftest = true
 		elif a.begins_with("--pantallas="):
 			only_ui = true
@@ -280,8 +300,12 @@ func _ready() -> void:
 			ta.set_script(load("res://scripts/test_rig.gd"))
 			add_child(ta)
 			ta.run.call_deferred(self, anim_dir)
-		elif only_endless or only_touch or only_speed or only_ui or only_mando or only_guardado or only_coop != "":
-			var t: Node = load("res://scripts/test_%s.gd" % ("coop" if only_coop != "" else ("guardado" if only_guardado else ("mando" if only_mando else ("touch" if only_touch else ("ritmo" if only_speed else ("ui" if only_ui else "endless"))))))).new()
+		elif only_endless or only_touch or only_speed or only_memoria or only_ui or only_mando or only_controles or only_notas or only_guardado or only_coop != "":
+			var cual: String = "endless"
+			for q in [[only_ui, "ui"], [only_speed, "ritmo"], [only_memoria, "memoria"], [only_touch, "touch"], [only_notas, "notas"], [only_mando, "mando"], [only_controles, "controles"], [only_guardado, "guardado"], [only_coop != "", "coop"]]:
+				if q[0]:
+					cual = q[1]
+			var t: Node = load("res://scripts/test_%s.gd" % cual).new()
 			add_child(t)
 			t.run.call_deferred(self)
 		else:
@@ -358,6 +382,14 @@ func ajuste_cambio(k: String) -> void:
 		"letra":
 			hud.letra()
 			cine.letra()
+		"diseno", "botones", "palancas", "fijar":
+			controles_nuevos()
+
+## Cambió con qué se hace algo: lo que dibuja o nombra teclas y botones se vuelve a armar.
+func controles_nuevos() -> void:
+	mando.refresca()
+	if touch != null:
+		touch.acomoda()
 
 func start_game(k: String) -> void:
 	started = true
@@ -373,6 +405,19 @@ func start_game(k: String) -> void:
 		e.apply_diff(d)
 	gallery.start(k)
 	hud.say("Hoy eres Javier Simpape, operario 47. Sobrevive. Lee las notas. Rescata a los prisioneros.", 6.0)
+
+## Partida nueva desde el menú: primero la escena que cuenta la historia.
+func empieza_historia(k: String) -> void:
+	start_game(k)
+	cine.play("inicio", _ya_empieza)
+
+func _ya_empieza() -> void:
+	calma = CALMA
+	calma_de = player.global_position
+	if coop != null:
+		entro()
+	else:
+		hud.say("Hoy eres Javier Simpape, operario 47. Sobrevive. Lee las notas. Rescata a los prisioneros.", 6.0)
 
 func pon_dificultad(k: String, d: Dictionary) -> void:
 	dif = k
@@ -518,7 +563,9 @@ func _empieza_coop() -> void:
 		start_game(r.modo if W.dif.has(r.modo) else "normal")
 	player.position = coop.lugar(coop.puesto)
 	coop.empieza()
-	if coop.host:
+	if r.escena and not r.tarde:                # empiezan todos juntos: la escena espera a oscuras al que todavía está cargando
+		cine.play("inicio", _ya_empieza)
+	elif coop.host:
 		entro()
 
 ## Ya se está adentro, con el mundo igual al del anfitrión.
@@ -700,14 +747,30 @@ func open_group(g: String, ya: bool = false) -> void:
 						mi.material_override = Est.mat("luz_verde")
 			"casetapuerta":
 				tw = create_tween()
-				tw.tween_property(doors.casetapuerta, "rotation:y", doors.casetapuerta.rotation.y - 1.75, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				tw.tween_property(doors.casetapuerta, "rotation:y", doors.casetapuerta.rotation.y - PI / 2.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				hoja_abierta([19.62, 22.15, 1.5, 0.09], 2.5)
 			"porton":
 				pass
 			_:
 				sb.visible = false
 		if ya and tw != null:
 			tw.custom_step(60.0)
-	walls_data = walls_data.filter(func(w): return w.g != g)
+	walls_data = walls_data.filter(func(w): return w.get("g", "") != g)
+	rehace_rumbo()
+
+## La hoja de una puerta que giró sobre su bisagra tampoco se atraviesa: queda como una pared más. r = [x, z, ancho, fondo].
+func hoja_abierta(r: Array, alto: float) -> void:
+	walls_data = walls_data + [{"r": r, "h": null, "g": ""}]
+	_body_box(self, Vector3(r[0] + r[2] / 2.0, alto / 2.0, r[1] + r[3] / 2.0), Vector3(r[2], alto, r[3]), null, 1)
+
+## Por dónde se puede caminar ahora: se vuelve a calcular al abrir una puerta.
+func rehace_rumbo() -> void:
+	var w: Array = walls_data.duplicate()
+	if story == null or not story.mech:
+		w.append({"r": W.door})              # la puerta del patio no está entre las paredes
+	if cine != null and cine.van_body != null:
+		w.append({"r": cine.CAMION})
+	rumbo.rehace(floors, w)
 
 func set_power(on: bool) -> void:
 	lamp_mul = 1.45 if on else 1.0
@@ -765,7 +828,7 @@ func _spawn_things() -> void:
 		mi.set_meta("idx", i)
 		node.add_child(mi)
 		note_nodes.append(mi)
-		salas.cuelga(mi)
+		salas.cuelga(mi, true)
 	for fo in W.foods:
 		var n3 := Node3D.new()
 		var copy: Node3D = Est.trozo("comida", {"lettuce": "lechuga", "apple": "manzana", "orange": "naranja", "banana": "platano"}[fo.k])
@@ -777,7 +840,7 @@ func _spawn_things() -> void:
 		n3.set_meta("kind", fo.k)
 		node.add_child(n3)
 		food_nodes.append(n3)
-		salas.cuelga(n3)
+		salas.cuelga(n3, true)
 	for c in W.coins:
 		_coin(Vector3(c.x, 0.5, c.z))
 	for c in W.caps:
@@ -902,13 +965,6 @@ func call_rebels(who: Node3D, kinds: Array) -> int:
 			break
 	return made
 
-## Tono corto como los del juego original.
-func tone(f: float, dur: float, vol: float) -> void:
-	var key := "tono_%d_%d_%d" % [int(f), int(dur * 100.0), int(vol * 1000.0)]
-	if not sfx_cache.has(key):
-		sfx_cache[key] = Synth.saw(f, dur, vol)
-	_canta(sfx_cache[key])
-
 # ---------------------------------------------------------------- sonido
 ## Varios disparos o golpes juntos se pasan del máximo y suenan rotos: esto baja solo esos picos.
 func _limitador() -> void:
@@ -933,7 +989,7 @@ func _cantores() -> void:
 		_turno[k] = 0
 		for i in range(TURNOS[k]):
 			var p: Node = AudioStreamPlayer3D.new() if k == "lugar" else AudioStreamPlayer.new()
-			p.bus = "Efectos"
+			p.bus = "Efectos" if k == "menu" else "Sala"
 			if k == "menu":
 				p.process_mode = Node.PROCESS_MODE_ALWAYS
 			if k == "lugar":
@@ -976,58 +1032,53 @@ func play3d(path: String, pos: Vector3, db: float = 0.0, tono: float = 1.0) -> v
 func sfx(nombre: String, db: float = 0.0, tono: float = 1.0) -> void:
 	_canta(_stream("res://audio/sfx/%s.wav" % nombre), db, tono)
 
+## Un sonido de sonidos.gd que se oye igual en los dos oídos. coro = "menu": suena también con el juego en pausa.
+func suena(n: String, db: float = 0.0, tono: float = 1.0, coro: String = "juego") -> void:
+	var q: Array = Sonidos.TABLA[n]
+	_canta(_stream(Sonidos.ruta(n)), q[1] + db, tono * randf_range(1.0 - q[2], 1.0 + q[2]), coro)
+
+## El mismo, pero desde un lugar del mundo.
+func suena_en(n: String, pos: Vector3, db: float = 0.0, tono: float = 1.0) -> void:
+	var q: Array = Sonidos.TABLA[n]
+	_canta3d(_stream(Sonidos.ruta(n)), pos, q[1] + db, q[3], tono * randf_range(1.0 - q[2], 1.0 + q[2]))
+
+## El de algo que suena mientras dura (el generador, una hoguera, un torbellino): va colgado de ese algo.
+func suena_siempre(quien: Node3D, ruta: String, db: float, unidad: float, hasta: float = 34.0) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = _stream(ruta)
+	p.bus = "Sala"
+	p.volume_db = db
+	p.unit_size = unidad
+	p.max_distance = hasta
+	quien.add_child(p)
+	p.play()
+	return p
+
 ## Lo que hace otro jugador, en el lugar donde está.
 func sfx_lejos(nombre: String, pos: Vector3) -> void:
-	if nombre == "swing":
-		if not sfx_cache.has("swing"):
-			sfx_cache["swing"] = _noise_wav(0.18, 0.25, 0.5)
-		_canta3d(sfx_cache["swing"], pos, -4.0, 4.0, randf_range(0.92, 1.08))
-	else:
-		_canta3d(_stream("res://audio/sfx/%s.wav" % nombre), pos, -4.0)
+	_canta3d(_stream("res://audio/sfx/%s.wav" % nombre), pos, -4.0)
 
-func _noise_wav(dur: float, f0: float, vol: float) -> AudioStreamWAV:
-	var n: int = int(22050.0 * dur)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	var lp: float = 0.0
-	for i in range(n):
-		var t: float = float(i) / float(n)
-		var env: float = pow(1.0 - t, 2.0) * minf(1.0, t * 30.0)
-		lp += (randf_range(-1.0, 1.0) - lp) * f0
-		var v: int = int(clampf(lp * env * vol, -1.0, 1.0) * 32000.0)
-		data.encode_s16(i * 2, v)
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = 22050
-	w.data = data
-	return w
+func sfx_ui(n: String) -> void:
+	suena(n, 0.0, 1.0, "menu")
 
-func sfx_swing() -> void:
-	if not sfx_cache.has("swing"):
-		sfx_cache["swing"] = _noise_wav(0.18, 0.25, 0.5)
-	_canta(sfx_cache["swing"], -6.0, randf_range(0.92, 1.08))
-
-func sfx_ui(kind: String) -> void:
-	# [duración, filtro, volumen]
-	var def: Array = {"pick": [0.09, 0.5, 0.45], "coin": [0.06, 0.9, 0.35], "buy": [0.14, 0.85, 0.5], "door": [0.5, 0.05, 1.6],
-		"generator": [1.4, 0.015, 3.0], "key": [0.04, 0.7, 0.4], "deny": [0.25, 0.03, 1.5], "zap": [0.35, 0.95, 0.6], "break": [0.3, 0.8, 0.7],
-		"mueve": [0.022, 0.55, 0.30]}[kind]
-	if not sfx_cache.has(kind):
-		sfx_cache[kind] = _noise_wav(def[0], def[1], def[2])
-	_canta(sfx_cache[kind], -8.0, 1.0, "menu")
-
-func sfx_hit(pos: Vector3) -> void:
+## Tu golpe llegó. como = el arma; nada si fue una magia, que ya hizo su propio ruido.
+func sfx_hit(e: Node3D, como: String = "") -> void:
 	hud.acierto()
 	Mando.vibra(0.25, 0.10, 0.09)
-	if not sfx_cache.has("hit"):
-		sfx_cache["hit"] = _noise_wav(0.14, 0.08, 1.2)
-	_canta3d(sfx_cache["hit"], pos, 0.0, 10.0)
-	play3d("res://audio/sfx/dolor.mp3", pos, -4.0)
+	if como != "":
+		suena_en("porrazo" if Sonidos.romo(como) else "carne", e.global_position)
+	se_queja(e)
 
-func sfx_shot(pos: Vector3) -> void:
-	if not sfx_cache.has("shot"):
-		sfx_cache["shot"] = _noise_wav(0.22, 0.6, 1.0)
-	_canta3d(sfx_cache["shot"], pos, 0.0, 8.0)
+## Se queja el que recibió el golpe: los humanos gritan y los cerdos gruñen.
+func se_queja(e: Node3D, db: float = -5.0) -> void:
+	var k: String = str(e.get("kind"))
+	if k in CERDOS:
+		suena_en("me_duele", e.global_position, db + 10.0, 0.72 if k == "jefe" else 0.88)
+	else:
+		play3d("res://audio/sfx/dolor.mp3", e.global_position, db, randf_range(0.92, 1.08))
+
+func sfx_shot(pos: Vector3, escopeta: bool = false) -> void:
+	suena_en("tiro_escopeta" if escopeta else "tiro_pistola", pos)
 
 # ---------------------------------------------------------------- consultas
 func has_los(a: Vector3, b: Vector3) -> bool:
@@ -1062,13 +1113,42 @@ func disparo(punta: Vector3, balas: Array, de: Vector3) -> void:
 	hazards.flash(punta)
 	for b in balas:
 		tracer(punta, b)
-	sfx_shot(de)
+	sfx_shot(de, balas.size() > 1)
+
+## Desde cuántos metros se fija en ti uno que está tranquilo, de frente y por la espalda. Agachado te acercas mucho más,
+## y recién empezada la partida casi nadie mira: da tiempo de leer la primera nota.
+func se_nota(pl: Node) -> Vector2:
+	if calma > 0.0:
+		return Vector2(4.5, 2.0)
+	return Vector2(6.0, 1.6) if pl.get("crouching") == true else Vector2(11.0, 5.0)
+
+## Uno te vio y lo dice: así se sabe de dónde viene. Cada uno tiene su voz y no gritan todos a la vez.
+func grita(e: Node) -> void:
+	var ya: int = Time.get_ticks_msec()
+	if ya < _grito + 900:
+		return
+	_grito = ya
+	var n: int = absi(e.id)
+	eco("play3d", ["res://audio/sfx/%s.wav" % ("alerta%d" % (1 + n % 3) if HUMANOS.has(e.kind) else "alerta_cerdo"), e.global_position, -1.0, 0.90 + 0.05 * (n % 5)])
 
 ## Un tiro se oye: los que están cerca van a ver.
 func ruido(p: Vector3) -> void:
+	calma = 0.0
 	for e in enemies:
 		if not e.dead and e.visible and e.global_position.distance_to(p) < 11.0:
 			e.alert = true
+			e.sin_ver = minf(e.sin_ver, 0.0)
+			e.visto = p
+
+## ¿Ya hay suficientes buscando a la misma presa, y más cerca?
+func sobran(e: Node) -> bool:
+	var at: Vector3 = e.presa.global_position
+	var d: float = e.global_position.distance_squared_to(at)
+	var n: int = 0
+	for o in enemies:
+		if o != e and o.alert and not o.dead and not o.lo_ve and not o.espera and o.presa == e.presa and o.global_position.distance_squared_to(at) < d:
+			n += 1
+	return n >= int(Rumbo.BUSCAN.get(dif, 3))
 
 # ---------------------------------------------------------------- eventos
 func wake_boss() -> void:
@@ -1088,6 +1168,7 @@ func alarm_wake() -> void:
 		var p: Vector3 = e.global_position
 		if not e.dead and e != boss and ((p.x > 21.0 and p.x < 30.0 and p.z < 26.0) or (p.x < 30.0 and p.z > 20.6)):
 			e.alert = true
+			e.sin_ver = -60.0             # con la alarma no se cansan tan pronto: van llegando de a pocos
 
 # el final depende de lo que hiciste, como en el original
 func win() -> void:
@@ -1193,6 +1274,7 @@ func _drop_coins(e: Node) -> void:
 		_coin(Vector3(p.x, 0.5, p.z))
 
 var _coin_mesh: Mesh
+var _moneda_t: int = 0           # cuándo sonó la última que recogiste
 var _coin_n: int = 0             # cada moneda tiene su número, el mismo en todas las pantallas
 
 func _coin(pos: Vector3, numero: int = -1) -> void:
@@ -1211,7 +1293,9 @@ func _coin(pos: Vector3, numero: int = -1) -> void:
 	add_child(mi)
 	coin_nodes.append(mi)
 	if endless == null or not endless.on:
-		salas.cuelga(mi)
+		salas.cuelga(mi, true)
+	else:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # en una oleada hay más de cien
 	if numero < 0 and coop != null:
 		coop.moneda(mi)
 
@@ -1224,7 +1308,7 @@ func on_kill(e: Node) -> void:
 		hud.acierto(true)
 	if manda():
 		_drop_coins(e)
-	play3d("res://audio/sfx/muerte.mp3", e.global_position, -2.0)
+	play3d("res://audio/sfx/%s.mp3" % ("grito" if e.kind in CERDOS else "muerte"), e.global_position, -2.0, randf_range(0.90, 1.12) * (0.84 if e.kind in Pasos.PESADOS or e.kind == "tanque" else 1.0))
 	if endless.on:
 		endless.on_kill(e)
 		return
@@ -1239,8 +1323,12 @@ func on_kill(e: Node) -> void:
 			escena("muerte")
 		hud.say("¡El capataz cayó! Soltó su tarjeta.", 5.0)
 
+var _quejido: int = 0
 func on_player_hurt(a: float, _from: Vector3) -> void:
 	hud.hurt_flash(a)
+	if Time.get_ticks_msec() > _quejido:          # lo que quema de a poco no hace gritar en cada paso
+		_quejido = Time.get_ticks_msec() + 340
+		suena("me_duele", lerpf(-6.0, 1.0, clampf(a / 18.0, 0.0, 1.0)))
 	if coop != null:                 # la partida no se detuvo: hay que soltar lo que se estaba haciendo
 		coop.cuenta(["dolor"])
 		if minigame.active:
@@ -1250,6 +1338,8 @@ func on_player_hurt(a: float, _from: Vector3) -> void:
 ## Un enemigo está por golpear o disparar: su arma brilla, y en el celular también avisa el botón de bloquear.
 func on_aviso(e: Node, seg: float, para: Node = null) -> void:
 	hazards.brillo(e.model)
+	if seg > 0.0 and not e.ranged:
+		_silba(e, seg - 0.12)
 	if coop != null:
 		if coop.host:
 			coop.aviso(e, seg, para)
@@ -1258,9 +1348,15 @@ func on_aviso(e: Node, seg: float, para: Node = null) -> void:
 	var d: float = e.global_position.distance_to(player.global_position)
 	if touch != null and d < 26.0:
 		touch.aviso(seg)
-	if not _guardia_dicha and d < 4.0 and hud.msg_t <= 0.0:
-		_guardia_dicha = true
-		hud.say("El arma brilla antes de cada golpe. Mantén %s para bloquear; si lo aprietas justo en el choque, es un PARRY." % ("BLOQUEAR" if hud.con_dedos() else "el clic derecho"), 6.0)
+	if d < 4.5:
+		hud.leccion.aviso_t = 0.6
+
+## El arma de un enemigo corta el aire justo antes de llegar.
+func _silba(e: Node, en: float) -> void:
+	await get_tree().create_timer(maxf(0.02, en), false).timeout
+	if is_instance_valid(e) and not e.dead and e.stun <= 0.0:
+		var pesado: bool = e.kind in Pasos.PESADOS or e.kind == "tanque"
+		suena_en("tajo" if e.model.fam in Sonidos.FILOS else "aire", e.global_position + Vector3(0, 1.2, 0), 2.0 if pesado else 0.0, 0.78 if pesado else 1.0)
 
 ## La guardia frenó un golpe: suena según de qué es el arma.
 func on_block(pos: Vector3, el: String) -> void:
@@ -1306,19 +1402,38 @@ func restart() -> void:
 # ---------------------------------------------------------------- bucle
 func _coins_tick(t: float) -> void:
 	var p: Vector3 = player.global_position + Vector3(0, 0.6, 0)
+	var vuelan: bool = endless.on and endless.state == "rest"
 	for c in coin_nodes:
 		if not c.visible:
 			continue
+		var llego: bool = vuelan and _vuela(c)
 		var d: float = c.position.distance_squared_to(p)
 		if d < 900.0:                    # las de otra ala no se ven girar
 			c.rotation.y = t * 3.0
 			if d < 1.21 and not player.dead:
-				sfx_ui("coin")
+				_tintinea()
 				if manda():
 					toma_moneda(c.get_meta("id"))
 				else:
 					c.visible = false
 					coop.pide(["c", c.get_meta("id")])
+				continue
+		if llego and manda():                # llegó hasta un compañero
+			toma_moneda(c.get_meta("id"))
+
+## Al superar una oleada, las monedas que quedaron en el piso vuelan hasta el jugador más cercano: por encima de las cajas y cada vez más rápido.
+## Avisa si ya lo alcanzó.
+func _vuela(c: Node3D) -> bool:
+	var a: Node3D = player
+	if coop != null:
+		for q in jugadores():
+			if q.global_position.distance_squared_to(c.position) < a.global_position.distance_squared_to(c.position):
+				a = q
+	var va: Vector3 = a.global_position - c.position
+	var v: float = minf(float(c.get_meta("v", 0.0)) + 0.008, 0.42)
+	c.set_meta("v", v)
+	c.position = c.position.move_toward(a.global_position + Vector3(0, 2.2 if va.x * va.x + va.z * va.z > 6.0 else 0.6, 0), v)
+	return c.position.distance_squared_to(a.global_position + Vector3(0, 0.6, 0)) < 1.0
 
 ## La toma uno del equipo (el primero que la pida).
 func toma_moneda(numero: int) -> void:
@@ -1326,6 +1441,20 @@ func toma_moneda(numero: int) -> void:
 		player.coins += 2
 		if coop != null:
 			coop.red.avisa(["c-", numero])
+
+## Si llegan muchas juntas, no todas suenan.
+func _tintinea() -> void:
+	var ya: int = Time.get_ticks_msec()
+	if ya - _moneda_t > 55:
+		_moneda_t = ya
+		suena("moneda")
+
+## Avisa el anfitrión que alguien la tomó. Si venía volando hacia este jugador, suena igual.
+func tomaron_moneda(numero: int) -> void:
+	for c in coin_nodes:
+		if c.get_meta("id") == numero and c.visible and c.position.distance_squared_to(player.global_position) < 9.0 and endless.on and endless.state == "rest":
+			_tintinea()
+	sin_moneda(numero)
 
 func sin_moneda(numero: int) -> bool:
 	for c in coin_nodes:
@@ -1354,6 +1483,8 @@ func _physics_process(delta: float) -> void:
 				hud.tip_lbl.text = String(cur_tip.get("t", ""))
 			_teclas()
 		return
+	if calma > 0.0:
+		calma = calma - delta if jugadores().all(func(p): return p.global_position.distance_to(calma_de) < 6.0) else 0.0
 	story.tick(delta)
 	gallery.tick(delta)
 	lamp_t -= delta
@@ -1372,20 +1503,17 @@ func _physics_process(delta: float) -> void:
 # usar y comer con el teclado
 func _teclas() -> void:
 	if not player.dead and not player.in_menu and not quieto and not cine.active:
-		if Input.is_physical_key_pressed(KEY_E) and not _e_down:
-			_e_down = true
+		var usa: bool = Controles.aprieta("usar")
+		if usa and not _e_down:
 			_interact()
-		elif not Input.is_physical_key_pressed(KEY_E):
-			_e_down = false
-		if Input.is_physical_key_pressed(KEY_F) and not _f_down:
-			_f_down = true
+		_e_down = usa
+		var come: bool = Controles.aprieta("comer")
+		if come and not _f_down:
 			_eat()
-		elif not Input.is_physical_key_pressed(KEY_F):
-			_f_down = false
+		_f_down = come
 
 var _e_down: bool = false
 var _f_down: bool = false
-static var _guardia_dicha: bool = false      # la guardia se explica una sola vez, con el primer golpe que viene
 
 func _update_floor() -> void:
 	var p: Vector3 = player.global_position
@@ -1545,7 +1673,7 @@ func _act(tip: Dictionary) -> void:
 			story.note_read(tip.i)
 			progress.read_note(tip.i)
 			var n: Dictionary = W.notes[tip.i]
-			hud.show_note(n.t, n.s)
+			hud.show_note(n.t, n.s, Autores.DE_NOTA[tip.i], str(n.v) if n.v != null else "")
 			if n.v != null and ResourceLoader.exists("res://audio/voces/%s.mp3" % n.v):
 				voice.stream = load("res://audio/voces/%s.mp3" % n.v)
 				voice.play()
@@ -1583,7 +1711,7 @@ func libera(i: int, quien: Node3D, ya: bool = false) -> void:
 				quien = o
 	var tp: Vector3 = quien.global_position - at
 	create_tween().tween_property(pr.node, "rotation:y", pr.node.rotation.y + angle_difference(pr.node.rotation.y, atan2(-tp.x, -tp.z)), 0.6)
-	sfx_ui("pick")
+	suena_en("candado_cae", at)
 	if freed == 4:
 		hud.say("Los rebeldes bajan las armas. %s como aliado%s." % ["Te ven" if coop == null else "Los ven", "" if coop == null else "s"], 3.5)
 	elif coop == null:
@@ -1616,6 +1744,7 @@ func _check(name_: String, ok: bool, extra: String = "") -> void:
 	_out.append("%s %s %s" % ["OK   " if ok else "FALLA", name_, extra])
 	if not ok:
 		_fail += 1
+		print("[ya] FALLA %s %s" % [name_, extra])      # apenas pasa: el resumen sale recién al final
 
 # se para junto a un punto, comprueba el aviso y pulsa E
 func _use(x: float, z: float, expect: String) -> bool:
@@ -2157,6 +2286,109 @@ func _test_gallery() -> void:
 	_check("susto del rincón termina", not gallery.scare.active)
 	_use(107.0, 7.0, "rejilla")
 
+## Las tarjetas de la primera partida: salen de a una, se van al hacerlo y no se repiten.
+func _test_lecciones() -> void:
+	var l: Leccion = hud.leccion
+	_check("en las pruebas no salen lecciones", l.cual == "" and not Ajustes.v.ensena)
+	for e in enemies:                 # quietos: con uno encima, lo primero que enseña es a pegar
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+		e.alert = false
+	Ajustes.pon("ensena", true)
+	_check("primero enseña a mirar", await _until(func(): return l.cual == "mira", 300), l.cual)
+	for i in range(40):
+		player.yaw += 0.06
+		await get_tree().physics_frame
+	_check("al mirar, se aprende", await _until(func(): return Leccion.sabe("mira"), 60))
+	_check("después, a caminar", await _until(func(): return l.cual == "camina", 400), l.cual)
+	var at: Vector3 = player.global_position
+	player.palanca = Vector2(0, -1)
+	_check("al caminar, se aprende", await _until(func(): return Leccion.sabe("camina"), 240))
+	player.palanca = Vector2.ZERO
+	player.global_position = at
+	on_aviso(enemies[0], 0.4)
+	enemies[0].global_position = at + Vector3(2.0, 0, 0)
+	on_aviso(enemies[0], 0.4)
+	_check("si le van a pegar, enseña a bloquear", await _until(func(): return l.cual == "bloquea", 60), l.cual)
+	player.guard(true)
+	_check("al bloquear, se aprende", await _until(func(): return Leccion.sabe("bloquea"), 120))
+	player.guard(false)
+	Ajustes.pon("ensena", false)
+	_check("apagadas, no quedan pendientes", await _until(func(): return l.cual == "", 120) and Ajustes.v.lecciones == 0)
+	for e in enemies:
+		e.process_mode = Node.PROCESS_MODE_INHERIT
+
+## De espaldas no te oye si vas agachado; el golpe a quien no te vio hace el doble. Y al empezar la partida casi no miran.
+func _test_sigilo() -> void:
+	_check("la partida empieza en calma", calma_de != Vector3.ZERO and CALMA > 0.0)
+	for q in enemies:
+		q.process_mode = Node.PROCESS_MODE_DISABLED
+	var e = enemies[3]
+	var de: Transform3D = e.transform
+	calma = 0.0
+	e.alert = false
+	e.global_position = Vector3(3.75, 0.05, 13.4)
+	e.rotation.y = 0.0
+	player.yaw = 0.0
+	player.agacha = true
+	player.global_position = Vector3(3.75, 0.05, 16.2)
+	await _wait(20)
+	e.process_mode = Node.PROCESS_MODE_INHERIT
+	await _wait(40)
+	_check("agachado, por la espalda no te oye", player.crouching and not e.alert, "agachado=%s alerta=%s" % [player.crouching, e.alert])
+	player.global_position = e.global_position + Vector3(0, 0, 1.0)
+	player.set_weapon("cuchilla")
+	player.atk_cd = 0.0
+	var antes: float = e.hp
+	var golpe: float = float(W.pw.cuchilla.dmg) * player.str_mul * player.dmg_mul
+	e.process_mode = Node.PROCESS_MODE_DISABLED
+	player.attack()
+	_check("el golpe por sorpresa hace el doble", is_equal_approx(antes - e.hp, golpe * player.SORPRESA) and e.alert, "%.2f, normal %.2f" % [antes - e.hp, golpe])
+	e.hp = antes
+	e.alert = false
+	player.agacha = false
+	await _wait(20)
+	player.global_position = Vector3(3.75, 0.05, 16.2)
+	e.global_position = Vector3(3.75, 0.05, 13.4)
+	e.kb = Vector3.ZERO
+	e.stun = 0.0
+	e.process_mode = Node.PROCESS_MODE_INHERIT
+	_check("de pie, sí te oye", await _until(func(): return e.alert, 60))
+	e.alert = false
+	e.transform = de
+	for q in enemies:
+		q.process_mode = Node.PROCESS_MODE_INHERIT
+
+## La escena que abre la historia: que empiece, que pase por todos sus momentos y que deje el mapa como estaba.
+func _test_inicio() -> void:
+	_check("la partida nueva empieza con su escena", cine.active and cine.kind == "inicio" and player.in_menu)
+	var presos: Array = prisoners.map(func(q): return q.node.transform)
+	for i in range(900):
+		if cine.t > 0.05:
+			break
+		await get_tree().process_frame
+	_check("la escena inicial se lee y arranca", cine.t > 0.05 and cine.ini != null and cine.ini.pistas.size() == 3)
+	if cine.ini == null:
+		return
+	var vidrio: Color = cine.ini.vidrios[0][1]
+	var pasos: Array = []
+	for k in Inicio.ORDEN.slice(1):
+		cine.t = Inicio.MARCAS[k] + 0.35
+		await _frames(3)
+		if cine.active and cine.ini.momento == k:
+			pasos.append(k)
+		await _shot("inicio_" + k)
+	_check("la escena inicial pasa por todos sus momentos", pasos.size() == Inicio.ORDEN.size() - 1, str(pasos))
+	_check("el corte de luz deja todo a oscuras", cine.light_k == 0.0)
+	cine.skip()
+	await _frames(4)
+	_check("después de la escena se juega", not cine.active and cine.ini == null and not player.in_menu and player.cam.current and hud.visible and player.cleaver.visible)
+	_check("vuelve la luz", cine.light_k == 1.0 and Est.mat("luz_blanca").albedo_color == vidrio and not gente_oculta)
+	var iguales: bool = true
+	for i in range(prisoners.size()):
+		iguales = iguales and prisoners[i].node.visible and prisoners[i].node.transform.is_equal_approx(presos[i])
+	_check("cada preso vuelve a su lugar", iguales)
+	_check("se vuelve a ver lo que se recoge", not salas.sin_tomar)
+
 func _run_selftest() -> void:
 	if only_bosses:
 		await _test_bosses()
@@ -2167,13 +2399,14 @@ func _run_selftest() -> void:
 	_out.append("paredes=%d enemigos=%d notas=%d prisioneros=%d comida=%d monedas=%d luces=%d" % [walls_data.size(), enemies.size(), note_nodes.size(), prisoners.size(), food_nodes.size(), coin_nodes.size(), lamps.size()])
 	menus.difficulty()
 	_check("menu de dificultad", menus.is_open() and get_tree().paused)
-	await _wait(4)
+	await _frames(4)
 	if shot_path != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(shot_path.replace(".png", "_menu.png"))
 	var btn: Button = menus.box.find_children("*", "Button", true, false)[1]
 	await _click(btn)
-	_check("clic en 'Normal'", not menus.is_open() and dif == "normal" and not get_tree().paused)
+	_check("clic en 'Normal'", not menus.is_open() and dif == "normal" and not get_tree().paused, "menú=%s pausa=%s botón=%s" % [menus.kind, get_tree().paused, btn.get_global_rect() if is_instance_valid(btn) else "ya no está"])
+	await _test_inicio()
 	_check("en Normal el retrato del gerente no está maldito", not gallery.paints.has(gallery.boss_paint))
 	var e = enemies[0]
 	var hp_base: float = e.hp
@@ -2184,6 +2417,8 @@ func _run_selftest() -> void:
 		player.velocity.x = 3.0
 		await get_tree().physics_frame
 	_check("caminar", player.global_position.x - x0 > 1.0, "piso=%s" % floor_name)
+	await _test_lecciones()
+	await _test_sigilo()
 	# combate
 	player.global_position = e.global_position + Vector3(3.5, 0.05, 0)
 	player.yaw = PI / 2.0
@@ -2225,8 +2460,10 @@ func _run_selftest() -> void:
 	# pistola
 	var e2 = enemies[1]
 	player.set_weapon("pistola")
+	e2.global_position = Vector3(3.75, 0.05, 13.4)      # donde empieza la partida: ahí no hay nada en medio
 	player.global_position = e2.global_position + Vector3(0, 0, 2.5)
 	player.yaw = 0.0
+	await _wait(2)
 	var hp2: float = e2.hp
 	player.atk_cd = 0.0
 	player.attack()
@@ -2295,6 +2532,9 @@ func _run_selftest() -> void:
 	await _wait(110)
 	_use(27.8, 34.0, "Panel")
 	_check("panel pide tarjeta", not story.alarm)
+	await _wait(10)
+	_check("la puerta del patio abierta deja pasar por el medio, no por las hojas", has_los(Vector3(14.5, 1.2, 18.8), Vector3(14.5, 1.2, 22.0))
+		and not has_los(Vector3(12.2, 1.2, 20.8), Vector3(14.5, 1.2, 20.8)) and not has_los(Vector3(16.8, 1.2, 20.8), Vector3(14.5, 1.2, 20.8)))
 	player.global_position = Vector3(15.0, 0.05, 24.0)
 	await _wait(3)
 	_check("cinemática de llegada", story.yard and cine.active and cine.kind == "llegada" and player.in_menu)
@@ -2332,6 +2572,7 @@ func _run_selftest() -> void:
 	_check("alarma", story.alarm)
 	await _wait(30)
 	_check("porton abierto", story.gate_p >= 1.0)
+	_check("la puerta del barracón, lo mismo", has_los(Vector3(20.0, 1.2, 23.0), Vector3(22.5, 1.2, 23.0)) and not has_los(Vector3(20.3, 1.2, 21.6), Vector3(20.3, 1.2, 22.8)))
 	_out.append("misiones completadas: %s" % str(story.done))
 	_out.append(story.panel_text(false))
 	_check("logro Fin del turno", progress.has("capataz"))

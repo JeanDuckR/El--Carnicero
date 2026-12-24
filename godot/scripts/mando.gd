@@ -6,8 +6,8 @@ extends CanvasLayer
 ## Se pasa solo del teclado al mando, y al revés, con lo último que se haya tocado.
 ## En los menús un marco dorado señala lo elegido; también se mueve con las flechas del teclado y Enter.
 
-## Qué botón reemplaza a cada tecla en los avisos.
-const TECLAS := {"E": "X", "F": "Y", "B": "X", "O": "VIEW", "T": "ABAJO", "R": "A", "Espacio": "A", "Esc": "START"}
+## Qué botón reemplaza a las teclas que no se pueden cambiar. Las demás están en controles.gd, con lo que haya elegido el jugador.
+const TECLAS := {"R": "A", "Espacio": "A", "Esc": "START"}
 const BOTON := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
 	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_START: "START", JOY_BUTTON_BACK: "VIEW", JOY_BUTTON_TOUCHPAD: "VIEW",
 	JOY_BUTTON_DPAD_UP: "ARRIBA", JOY_BUTTON_DPAD_DOWN: "ABAJO", JOY_BUTTON_DPAD_LEFT: "IZQ", JOY_BUTTON_DPAD_RIGHT: "DER"}
@@ -20,8 +20,6 @@ const LETRAS := {
 	"nintendo": {"A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LT": "ZL", "RT": "ZR", "START": "+", "VIEW": "−"}}
 const PALABRAS := {"A": "equis", "B": "círculo", "X": "cuadrado", "Y": "triángulo"}         # los de PlayStation no llevan letras
 const CRUZ := {"ARRIBA": "cruceta arriba", "ABAJO": "cruceta abajo", "IZQ": "cruceta izquierda", "DER": "cruceta derecha", "START": "Start", "VIEW": "Select"}
-## Frases del juego que nombran una tecla: [como está escrita, con el botón, cuál].
-const FRASES := [["(T para soltarla)", "(%s para soltarla)", "ABAJO"], [" (B)", " (%s)", "X"], ["pulsa B", "pulsa %s", "X"], ["el clic derecho", "%s", "LT"]]
 const GIRO := Vector2(3.1, 2.1)     # radianes por segundo con la palanca a fondo
 const QUIETA := 0.16                # lo que se puede mover una palanca gastada sin que cuente
 
@@ -36,6 +34,8 @@ var pista_de: String = "-"
 var cartel: PanelContainer
 var cartel_t: float = 0.0
 var gatillo: Dictionary = {"LT": false, "RT": false}
+var manten: Dictionary = {}         # botones que se siguen apretando desde que se jugaba, y para qué era cada uno
+var escucha := Callable()           # controles_ui.gd espera que se apriete algo: recibe la tecla (número) o el botón (texto)
 var corre: bool = false
 var andaba: bool = false
 var a_fondo: float = 0.0            # hace cuánto que se gira a tope: empieza preciso y después acelera
@@ -80,13 +80,6 @@ static func nombre(b: String) -> String:
 		return PALABRAS[b]
 	return CRUZ[b] if CRUZ.has(b) and not LETRAS[estilo].has(b) else letrero(b)
 
-## Cambia en un texto las teclas por los botones.
-static func traduce(t: String) -> String:
-	for q in FRASES:
-		if t.contains(q[0]):
-			t = t.replace(q[0], q[1] % nombre(q[2]))
-	return t
-
 ## Aceptar y volver: en los de Nintendo van al revés que en los demás.
 static func acepta() -> String:
 	return "B" if estilo == "nintendo" else "A"
@@ -97,7 +90,7 @@ static func vuelve() -> String:
 static func hay() -> bool:
 	return activo or not Input.get_connected_joypads().is_empty()
 
-static func _estilo_de(n: String) -> String:
+static func estilo_de(n: String) -> String:
 	n = n.to_lower()
 	for q in [["ps", ["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense", "sony", "wireless controller"]], ["nintendo", ["nintendo", "switch", "joy-con", "joycon"]]]:
 		if q[1].any(func(x): return n.contains(x)) and not n.contains("xbox"):
@@ -126,7 +119,7 @@ func _conexion(d: int, si: bool) -> void:
 func _usa(d: int) -> void:
 	if d != dev:
 		dev = d
-		estilo = _estilo_de(Input.get_joy_name(d))
+		estilo = estilo_de(Input.get_joy_name(d))
 		if activo:
 			_cambia()
 	if not activo:
@@ -144,6 +137,10 @@ func _deja() -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_cambia()
 
+## Se cambió de control, o con qué se hace algo: lo que dibuja teclas y botones se vuelve a armar.
+func refresca() -> void:
+	_cambia()
+
 func _cambia() -> void:
 	pista_de = "-"
 	get_tree().call_group("teclas", "cambia")
@@ -153,6 +150,7 @@ func _cambia() -> void:
 
 func _suelta() -> void:
 	gatillo = {"LT": false, "RT": false}
+	manten.clear()
 	corre = false
 	andaba = false
 	main.player.palanca = Vector2.ZERO
@@ -162,6 +160,10 @@ func _suelta() -> void:
 func _input(ev: InputEvent) -> void:
 	if Ajustes.tecla(ev):
 		get_viewport().set_input_as_handled()
+	elif escucha.is_valid() and (ev is InputEventKey or ev is InputEventMouseButton):
+		get_viewport().set_input_as_handled()
+		if Controles.baja(ev):
+			escucha.call(Controles.codigo(ev))
 	elif ev is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
 		if BOTON.has(ev.button_index):
@@ -209,6 +211,9 @@ func _tecla(ev: InputEventKey) -> void:
 
 # ---------------------------------------------------------------- botones
 func _baja(b: String) -> void:
+	if escucha.is_valid():
+		escucha.call(b)
+		return
 	if main.gallery.scare.active:
 		return
 	if main.cine.active:
@@ -228,53 +233,70 @@ func _baja(b: String) -> void:
 		_juega(b)
 
 func _sube(b: String) -> void:
-	if b == "LT":
+	manten.erase(b)
+	if Controles.de_boton(b) == "bloquear" and not manten.values().has("bloquear"):
 		main.player.guard(false)
-	elif b in ["A", "X", "RT"] and main.minigame.active:
+	if b in ["A", "X", "RT"] and main.minigame.active:
 		main.minigame.release()
 
 func _juega(b: String) -> void:
+	if b == "START":                        # la pausa es siempre este botón
+		main.hud.toggle_pause()
+		return
 	var p = main.player
-	match b:
-		"RT":
+	var a: String = Controles.de_boton(b)
+	manten[b] = a
+	match a:
+		"atacar":
 			p.attack()
-		"LT":
+		"bloquear":
 			p.guard(true)
-		"A":
+		"saltar":
 			if p.agacha:
 				p.agacha = false
 			else:
 				p.salta()
-		"B":
+		"agachar":
 			p.agacha = not p.agacha
 			corre = false
-		"X":
+		"usar":
 			if main.endless.on:
 				main.endless.open_shop()
 			else:
 				main._interact()
-		"Y":
+		"comer":
 			if main.cur_food != null and not main.endless.on:
 				main._eat()
 			else:
 				p.cycle_weapon(1)
-		"LB", "IZQ":
+		"arma_ant":
 			p.cycle_weapon(-1)
-		"RB", "DER":
+		"arma_sig":
 			p.cycle_weapon(1)
-		"R3", "ARRIBA":
+		"linterna":
 			p.linterna()
-		"ABAJO":
+		"soltar":
 			if not main.endless.on:
 				main.story.drop()
-		"L3":
+		"correr":
 			corre = not corre
 			if corre:
 				p.agacha = false
-		"VIEW":
+		"misiones":
 			main.hud.mis_folded = not main.hud.mis_folded
-		"START":
-			main.hud.toggle_pause()
+
+## ¿Se sigue apretando lo que hace esto? Si la ventana perdió el foco no llega el aviso de que se soltó: se mira el botón.
+func _sigue(accion: String) -> bool:
+	for b in manten.keys():
+		var si: bool = gatillo.get(b, false)
+		if not gatillo.has(b):
+			for j in BOTON:
+				si = si or (BOTON[j] == b and Input.is_joy_button_pressed(dev, j))
+		if not si:
+			manten.erase(b)
+		elif manten[b] == accion:
+			return true
+	return false
 
 # ---------------------------------------------------------------- por cuadro
 func _palanca(x: int, y: int) -> Vector2:
@@ -289,9 +311,9 @@ func _process(delta: float) -> void:
 		andaba = true
 		_camina()
 		_mira(delta)
-		if gatillo.RT:
+		if _sigue("atacar"):
 			main.player.attack()
-		if gatillo.LT and not main.player.guard_held:      # se siguió apretando al cerrar un menú
+		if not main.player.guard_held and _sigue("bloquear"):      # se siguió apretando al cerrar un menú
 			main.player.guard(true)
 	elif andaba:
 		andaba = false
@@ -305,9 +327,13 @@ func _process(delta: float) -> void:
 			cartel.queue_free()
 			cartel = null
 
+## Una de las dos palancas: con la izquierda se camina y con la derecha se mira, o al revés (Ajustes).
+func _lado(camina: bool) -> Vector2:
+	return _palanca(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) if camina != (Ajustes.v.palancas == "zurdo") else _palanca(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+
 func _camina() -> void:
 	var p = main.player
-	var v: Vector2 = _palanca(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	var v: Vector2 = _lado(true)
 	var l: float = v.length()
 	var k: float = clampf((l - QUIETA) / (0.88 - QUIETA), 0.0, 1.0)
 	p.palanca = v / l * k if k > 0.0 else Vector2.ZERO
@@ -317,7 +343,7 @@ func _camina() -> void:
 
 func _mira(delta: float) -> void:
 	var p = main.player
-	var v: Vector2 = _palanca(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	var v: Vector2 = _lado(false)
 	var l: float = v.length()
 	var k: float = clampf((l - QUIETA) / (0.94 - QUIETA), 0.0, 1.0)
 	if k <= 0.0:
@@ -446,6 +472,9 @@ func _pon(c: Control) -> void:
 	donde = c.get_global_rect().get_center()
 
 func _repite(delta: float) -> void:
+	if escucha.is_valid():                  # la cruceta que se está eligiendo no mueve el marco
+		rep_d = Vector2.INF
+		return
 	var d := Vector2.ZERO
 	if activo:
 		for b in BOTON:
@@ -455,13 +484,16 @@ func _repite(delta: float) -> void:
 			var v: Vector2 = _palanca(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 			if v.length() > (0.40 if rep_d != Vector2.ZERO else 0.58):
 				d = Vector2(signf(v.x), 0) if absf(v.x) > absf(v.y) else Vector2(0, signf(v.y))
-	if d != rep_d:
+	if rep_d == Vector2.INF:                # recién elegida: hasta que la suelten
+		if d == Vector2.ZERO:
+			rep_d = d
+	elif d != rep_d:
 		rep_d = d
 		rep_t = 0.36
 		if d != Vector2.ZERO:
 			mueve(d)
 	elif d != Vector2.ZERO:
-		rep_t -= delta
+		rep_t -= minf(delta, 0.05)          # un tirón del equipo no cuenta como dejarla apretada
 		if rep_t <= 0.0:
 			rep_t = 0.09
 			mueve(d)
@@ -520,7 +552,7 @@ func elige() -> void:
 			sel.mueve(1)
 	elif sel is BaseButton:
 		if sel.disabled:
-			main.sfx_ui("deny")
+			main.sfx_ui("niega")
 		else:
 			sel.pressed.emit()
 

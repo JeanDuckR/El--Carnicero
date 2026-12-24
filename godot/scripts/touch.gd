@@ -1,27 +1,28 @@
 extends CanvasLayer
-## Controles de celular. A la izquierda, joystick (empujándolo poco se camina más lento; a fondo corre); a la derecha, arrastrar para mirar.
-## Fijos solo hay cuatro botones: ATACAR, BLOQUEAR, SALTAR y pausa. Los otros dos salen cuando sirven de algo:
-## el de usar dice qué hace (LEER, TOMAR, ABRIR...) y ARMA aparece al tener más de una.
-## Lo que se usa poco está en el mismo botón, manteniéndolo apretado; el dibujo chico de la esquina lo recuerda:
-##   usar -> comer  ·  SALTAR -> agacharse  ·  ARMA -> elegir de la lista  ·  una cosa que llevas -> soltarla
-## La linterna está en la pausa y las misiones se despliegan tocando su título.
+## Controles de celular. Con un dedo se camina (joystick: empujándolo poco se va más lento; a fondo corre) y arrastrando el otro se mira.
+## Hay dos diseños (Ajustes > Controles) y en los dos se puede mover y agrandar cada botón (toques.gd y acomoda.gd):
+##  - cómodo: fijos solo hay cuatro, ATACAR, BLOQUEAR, SALTAR y pausa. Los otros dos salen cuando sirven de algo:
+##    el de usar dice qué hace (LEER, TOMAR, ABRIR...) y ARMA aparece al tener más de una.
+##    Lo que se usa poco está en el mismo botón, manteniéndolo apretado; el dibujo chico de la esquina lo recuerda:
+##      usar -> comer  ·  SALTAR -> agacharse  ·  ARMA -> elegir de la lista  ·  una cosa que llevas -> soltarla
+##    La linterna está en la pausa.
+##  - clásico: un botón para cada cosa, siempre a la vista; el que ahora no sirve se apaga.
+## Las misiones se despliegan tocando su título.
 ## Solo se crea en celular, o en PC con  -- --tactil  (el mouse hace de dedo).
 
 const SENS := 0.0031          # giro por píxel arrastrado
-const RADIO := 80.0           # recorrido del joystick
 const MANTENER := 0.36        # segundos para que un toque pase a ser "mantener"
 const CASA := 64.0            # lado de cada arma en la lista
 const COLS := 6
-const APRENDIDO := 6          # después de usarlo tantas veces, el botón ya no necesita el nombre
-# nombre: [texto, x, y, radio]  (x, y desde la esquina inferior derecha)
-const BOTON := {
-	"atacar": ["ATACAR", -118, -122, 66], "bloquear": ["BLOQUEAR", -266, -82, 50], "usar": ["USAR", -248, -210, 47],
-	"saltar": ["SALTAR", -86, -264, 41], "arma": ["ARMA", -362, -150, 35],
-}
-const APUNTAN := ["mirar", "atacar", "bloquear", "saltar", "usar"]      # con el dedo puesto ahí también se gira la vista
+const APRENDIDO := 6          # después de usarlo tantas veces, el botón ya no necesita el nombre (en el diseño clásico se ve siempre)
+const ALCANZA := 1.12         # el dedo le acierta un poco por fuera del dibujo
+const NO_APUNTAN := ["joy", "misiones", "arma", "pausa"]      # en los demás, con el dedo puesto también se gira la vista
 
 var main: Node
 var pad: Control
+var sitios: Dictionary = {}      # botón -> [centro, radio], del diseño puesto y de esta pantalla
+var clasico: bool = false
+var corre_on: bool = false       # CORRER, del diseño clásico: vale hasta soltar el joystick
 var fingers: Dictionary = {}     # dedo -> "joy" | "mirar" | "misiones" | "cosa0".. | nombre del botón
 var espera: Dictionary = {}      # dedo -> {t, at, hecho}: los que pueden pasar a ser "mantener"
 var joy_at: Vector2 = Vector2.ZERO
@@ -104,36 +105,71 @@ func _mide_borde() -> void:
 			borde = float(a.substr(8))
 	main.hud.juego.offset_left = borde
 	main.hud.juego.offset_right = -borde
+	acomoda()
+
+## Calcula dónde va cada botón: al cambiar la pantalla, al elegir el otro diseño y al moverlos.
+func acomoda() -> void:
+	clasico = Ajustes.v.diseno == "clasico"
+	var s: Vector2 = screen()
+	sitios.clear()
+	for k in Toques.DISENOS[Ajustes.v.diseno]:
+		sitios[k] = Toques.donde(Ajustes.v.diseno, k, s, borde)
+	var izq: float = borde + 20.0            # los mensajes van abajo, en el hueco que quede entre los dedos
+	var der: float = borde + 20.0
+	for k in sitios:
+		var c: Vector2 = sitios[k][0]
+		var r: float = sitios[k][1]
+		if c.y + r > s.y - 100.0:
+			if c.x < s.x / 2.0:
+				izq = maxf(izq, c.x + r + 10.0)
+			else:
+				der = maxf(der, s.x - c.x + r + 10.0)
+	if s.x - izq - der < 320.0:              # los pusieron en el medio: el mensaje queda encima
+		izq = s.x / 2.0 - 160.0
+		der = izq
+	main.hud.msg_pila.offset_left = izq - borde
+	main.hud.msg_pila.offset_right = borde - der
+
+## "la derecha" y "la izquierda" de los textos, al revés si el joystick está del otro lado.
+func al_lado(t: String) -> String:
+	return Toques.al_lado(t, sitios.joy[0].x > screen().x / 2.0)
 
 ## Qué hay cerca: [algo que usar, algo que comer]
 func _cerca() -> Array:
 	return [false, false] if main.endless.on else [not main.cur_tip.is_empty(), main.cur_food != null]
 
-## Botones que se ven ahora: nombre -> [texto, centro, radio]
+## Botones que se ven ahora: nombre -> [texto, centro, radio, sirve de algo ahora]
 func buttons() -> Dictionary:
-	var s: Vector2 = screen() - Vector2(borde, 0)
 	var out: Dictionary = {}
 	var ed: Node = main.endless
 	var hay: Array = _cerca()
-	var esc: float = Ajustes.parte("botones")
-	for k in BOTON:
-		var a: Array = BOTON[k]
-		var t: String = a[0]
-		if k == "usar":
-			if ed.on and ed.state == "rest":
-				t = "ARMERÍA" if ed.armory_open() else "TIENDA"
-			elif hay[0]:          # el primer verbo del aviso: "[E] Leer nota: ..." -> LEER
-				t = String(main.cur_tip.get("t", "")).trim_prefix("[E] ").get_slice(" ", 0).to_upper()
-			elif hay[1]:
-				t = "COMER"
-			else:
+	for k in sitios:
+		var t: String = Toques.DISENOS[Ajustes.v.diseno][k][0]
+		var sirve: bool = true
+		match k:
+			"joy":
 				continue
-		elif k == "arma" and main.player.owned.size() < 2:
-			continue
-		elif k == "saltar" and crouch_on:
-			t = "PARARSE"
-		out[k] = [t, s + Vector2(a[1], a[2]) * esc, float(a[3]) * esc]
-	out["pausa"] = ["", Vector2(s.x - 222.0, 32.0), 23.0]
+			"usar":
+				if ed.on:
+					sirve = ed.state == "rest"
+					t = "ARMERÍA" if ed.armory_open() else "TIENDA"
+				elif hay[0]:          # el primer verbo del aviso: "[E] Leer nota: ..." -> LEER
+					t = String(main.cur_tip.get("t", "")).trim_prefix("[E] ").get_slice(" ", 0).to_upper()
+				elif hay[1] and not clasico:
+					t = "COMER"
+				else:
+					sirve = false
+			"arma":
+				sirve = main.player.owned.size() > 1
+			"comer", "soltar":
+				if ed.on:
+					continue
+				sirve = hay[1] if k == "comer" else not main.hud.cinto.cosas.is_empty()
+			"saltar", "agachar":
+				if crouch_on and (k == "agachar" or not clasico):
+					t = "PARARSE"
+		if sirve or clasico:
+			out[k] = [t, sitios[k][0], sitios[k][1], sirve]
 	return out
 
 # ---------------------------------------------------------------- dedos
@@ -149,12 +185,18 @@ func _input(ev: InputEvent) -> void:
 
 func _down(i: int, at: Vector2) -> void:
 	var bs: Dictionary = buttons()
-	for k in bs:
-		if at.distance_to(bs[k][1]) <= float(bs[k][2]) * 1.12:
-			fingers[i] = k
-			usos[k] = int(usos.get(k, 0)) + 1
-			_press(k, i, at)
-			return
+	var cual: String = ""
+	var menos: float = ALCANZA
+	for k in bs:                        # si dos se tocan, el que esté más centrado bajo el dedo
+		var lejos: float = at.distance_to(bs[k][1]) / float(bs[k][2])
+		if lejos <= menos:
+			menos = lejos
+			cual = k
+	if cual != "":
+		fingers[i] = cual
+		usos[cual] = int(usos.get(cual, 0)) + 1
+		_press(cual, i, at)
+		return
 	var cosa: int = _cosa_en(at)
 	if cosa >= 0:
 		fingers[i] = "cosa%d" % cosa
@@ -162,15 +204,25 @@ func _down(i: int, at: Vector2) -> void:
 	elif main.hud.toca_misiones(at):
 		fingers[i] = "misiones"
 		main.hud.mis_folded = not main.hud.mis_folded
-	elif at.x < screen().x * 0.45 and not fingers.values().has("joy"):
-		_empieza_joy(i, at)
+	else:
+		_libre(i, at)
+
+## Un dedo que no tocó ningún botón: camina o mira, según de qué lado esté.
+func _libre(i: int, at: Vector2) -> void:
+	if _es_joy(at) and not fingers.values().has("joy"):
+		fingers[i] = "joy"
+		joy_at = sitios.joy[0] if Ajustes.v.joystick == "fijo" else at
+		_joy(at)
 	else:
 		fingers[i] = "mirar"
 
-func _empieza_joy(i: int, at: Vector2) -> void:
-	fingers[i] = "joy"
-	joy_at = at
-	_joy(at)
+## ¿Ese toque agarra el joystick? Suelto aparece donde se ponga el dedo, en su lado; fijo hay que tocarlo a él.
+func _es_joy(at: Vector2) -> bool:
+	var j: Array = sitios.joy
+	var x: float = screen().x
+	if Ajustes.v.joystick == "fijo":
+		return at.distance_to(j[0]) < j[1] * 1.5
+	return at.x < x * 0.45 if j[0].x <= x / 2.0 else at.x > x * 0.55
 
 func _drag(i: int, at: Vector2, rel: Vector2) -> void:
 	var role: String = fingers[i]
@@ -180,7 +232,7 @@ func _drag(i: int, at: Vector2, rel: Vector2) -> void:
 	elif role == "arma":
 		if not lista.is_empty():
 			elegida = _arma_en(at)
-	elif role in APUNTAN:
+	elif not role in NO_APUNTAN and not role.begins_with("cosa"):
 		var p = main.player
 		var gs: float = SENS * Ajustes.parte("dedo")
 		p.gira(rel.x * gs, rel.y * gs)
@@ -188,8 +240,8 @@ func _drag(i: int, at: Vector2, rel: Vector2) -> void:
 			h.t = -99.0
 	elif role.begins_with("cosa") and not h.is_empty() and not h.hecho and at.distance_to(h.at) > 26.0:
 		espera.erase(i)                 # empezó sobre una cosa, pero era para caminar
-		if not fingers.values().has("joy"):
-			_empieza_joy(i, h.at)
+		_libre(i, h.at)
+		if fingers[i] == "joy":
 			_joy(at)
 
 func _press(k: String, i: int, at: Vector2) -> void:
@@ -202,17 +254,35 @@ func _press(k: String, i: int, at: Vector2) -> void:
 		"usar":
 			var hay: Array = _cerca()
 			if main.endless.on:
-				release_all()
+				if main.endless.state == "rest":
+					release_all()
 				main.endless.open_shop()
+			elif clasico:
+				main._interact()
 			elif hay[0] and hay[1]:
 				espera[i] = {"t": 0.0, "at": at, "hecho": false}
 			elif hay[1]:
 				main._eat()
 			else:
 				main._interact()
+		"comer":
+			main._eat()
+		"soltar":
+			main.story.drop()
+		"luz":
+			p.linterna()
+		"correr":
+			corre_on = not corre_on
+			if corre_on:
+				_agacha(false)
+			_anda()
+		"agachar":
+			_agacha(not crouch_on)
 		"saltar":
 			if crouch_on:
 				_agacha(false)
+			elif clasico:
+				p.salta()
 			else:
 				espera[i] = {"t": 0.0, "at": at, "hecho": false}
 		"arma":
@@ -233,6 +303,7 @@ func _up(i: int) -> void:
 	match role:
 		"joy":
 			joy_v = Vector2.ZERO
+			corre_on = false
 			_anda()
 		"bloquear":
 			p.guard(false)
@@ -273,9 +344,11 @@ func _mantiene(delta: float) -> void:
 
 func _agacha(si: bool) -> void:
 	main.player.agacha = si
+	if si:
+		corre_on = false
 
 func _joy(at: Vector2) -> void:
-	joy_v = ((at - joy_at) / RADIO).limit_length(1.0)
+	joy_v = ((at - joy_at) / float(sitios.joy[1])).limit_length(1.0)
 	_anda()
 
 # a partir del 60 % del recorrido ya se camina a paso normal; en el borde se corre
@@ -283,7 +356,10 @@ func _anda() -> void:
 	var l: float = joy_v.length()
 	var k: float = clampf((l - 0.12) / 0.48, 0.0, 1.0)
 	main.player.palanca = joy_v / l * k if k > 0.0 else Vector2.ZERO
-	main.player.palanca_corre = l > 0.95
+	main.player.palanca_corre = corre()
+
+func corre() -> bool:
+	return joy_v.length() > 0.95 or (corre_on and joy_v != Vector2.ZERO)
 
 func release_all() -> void:
 	fingers.clear()
@@ -292,6 +368,7 @@ func release_all() -> void:
 	elegida = -1
 	aros.clear()
 	joy_v = Vector2.ZERO
+	corre_on = false
 	_anda()
 	main.player.guard(false)
 
@@ -311,7 +388,10 @@ func _cuadro_lista() -> Rect2:
 	var cols: int = mini(COLS, lista.size())
 	var filas: int = int(ceil(lista.size() / float(COLS)))
 	var t := Vector2(cols, filas) * CASA
-	return Rect2(Vector2(clampf(a[1].x - t.x / 2.0, 12.0, screen().x - t.x - 12.0), a[1].y - float(a[2]) - 34.0 - t.y), t)
+	var y: float = a[1].y - float(a[2]) - 34.0 - t.y
+	if y < 44.0:                        # movieron el botón muy arriba: la lista sale por debajo
+		y = minf(a[1].y + float(a[2]) + 48.0, screen().y - t.y - 14.0)
+	return Rect2(Vector2(clampf(a[1].x - t.x / 2.0, 12.0, screen().x - t.x - 12.0), y), t)
 
 func _arma_en(at: Vector2) -> int:
 	var r: Rect2 = _cuadro_lista()
@@ -344,6 +424,7 @@ func _process(delta: float) -> void:
 		release_all()
 	was_playing = now
 	pad.visible = now and not Mando.activo             # con un mando conectado los botones no hacen falta
+	pad.modulate.a = Ajustes.parte("opacidad")
 	main.hud.avisos.visible = lista.is_empty()
 	if now:
 		pad.queue_redraw()
@@ -370,13 +451,13 @@ func _overlays() -> void:
 	var paused_now: bool = hud.paused_menu and free
 	b_pause.visible = paused_now
 	for b in b_pause.get_children():
-		b.visible = paused_now and (b != b_give or (main.endless.on and main.coop == null)) and (b != b_menu or not main.endless.on or main.coop != null)
+		b.visible = paused_now and (b != b_give or (main.endless.on and main.coop == null)) and (b != b_menu or not main.endless.on or main.coop != null) and (b != b_luz or not clasico)
 	b_luz.text = "LINTERNA: " + ("SÍ" if main.player.flash.visible else "NO")
 	b_pause.position = Vector2(0, s.y - 78.0)
 	b_pause.size = Vector2(s.x, 56)
 	if hud.note_open:
 		Ui.encoge(hud.note_panel)
-	if main.menus.is_open() and main.menus.box != null and main.menus.box.get_child_count() > 0:
+	if main.menus.is_open() and main.menus.kind != "acomoda" and main.menus.box != null and main.menus.box.get_child_count() > 0:
 		Ui.encoge(main.menus.box.get_child(0).get_child(0))
 
 # ---------------------------------------------------------------- dibujo
@@ -387,34 +468,40 @@ func _icono(k: String, hay: Array) -> String:
 		"bloquear":
 			return "escudo"
 		"saltar":
-			return "agachar" if crouch_on else "salto"
+			return "agachar" if crouch_on and not clasico else "salto"
 		"arma":
 			return "cambiar"
+		"luz":
+			return "linterna"
+		"correr":
+			return "bota"
+		"agachar", "comer", "soltar":
+			return k
 		"usar":
 			if main.endless.on:
 				return "escudo" if main.endless.armory_open() else "carrito"
-			return "mano" if hay[0] else "comer"
+			return "mano" if hay[0] or clasico else "comer"
 	return "pausa"
 
 # lo que hace el botón al mantenerlo ("" si nada)
 func _segundo(k: String, hay: Array) -> String:
-	if k == "usar" and hay[0] and hay[1]:
-		return "comer"
-	if k == "saltar" and not crouch_on:
-		return "agachar"
 	if k == "arma" and main.player.owned.size() > 2:
 		return "lista"
-	return ""
+	if clasico:
+		return ""
+	if k == "usar" and hay[0] and hay[1]:
+		return "comer"
+	return "agachar" if k == "saltar" and not crouch_on else ""
 
 func _chapa(at: Vector2, r: float) -> void:
 	pad.draw_circle(at, r, Color(0.05, 0.03, 0.03, 0.88))
 	pad.draw_arc(at, r, 0.0, TAU, 28, Color(0.70, 0.58, 0.48, 0.8), 2.0, true)
 
-func _letras(f: Font, en: Vector2, t: String, ancho: float, fs: int, c: Color) -> void:
-	pad.draw_string_outline(f, en, t, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs, 4, Color(0, 0, 0, 0.8 * c.a))
-	pad.draw_string(f, en, t, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs, c)
+const LADO := {"atacar": 1.62, "pausa": 1.02}      # tamaño del dibujo respecto del radio, si no es el de siempre
 
 func _draw_pad() -> void:
+	if sitios.is_empty():          # el primer cuadro, antes de medir la pantalla
+		return
 	var p = main.player
 	var f: Font = Ui.letra("fuerte")
 	var ft: Font = Ui.letra("titulo")
@@ -424,18 +511,13 @@ func _draw_pad() -> void:
 	for k in bs:
 		var at: Vector2 = bs[k][1]
 		var r: float = bs[k][2]
-		var a: float = 1.0 if k == "arma" else tapa
-		var lit: bool = fingers.values().has(k) or (k == "saltar" and crouch_on)
-		var hint: bool = k == "usar" or (k == "bloquear" and alerta > 0.0)
-		pad.draw_circle(at + Vector2(0, 2), r + 2.0, Color(0, 0, 0, 0.28 * a))
-		pad.draw_circle(at, r, Color(0.60, 0.10, 0.07, 0.78 * a) if lit else Color(0.08, 0.05, 0.045, 0.50 * a))
-		pad.draw_arc(at, r - 1.0, 0.0, TAU, 44, Color(1.0, 0.80, 0.38, 0.95 * a) if hint else Color(0.70, 0.58, 0.48, 0.55 * a), 3.5 if hint else 2.0, true)
+		var sirve: bool = bs[k][3]
+		var a: float = (1.0 if k == "arma" else tapa) * (1.0 if sirve else 0.42)
+		var lit: bool = fingers.values().has(k) or (crouch_on and k == ("agachar" if clasico else "saltar")) or (k == "correr" and corre_on)
+		var hint: bool = (sirve and (k == "usar" or k == "comer")) or (k == "bloquear" and alerta > 0.0) or (k == "luz" and p.flash.visible)
 		var t: String = bs[k][0]
-		var nombre: float = 0.0 if t == "" else (1.0 if k == "usar" or t == "PARARSE" else clampf((APRENDIDO + 2.0 - float(usos.get(k, 0))) / 2.0, 0.0, 1.0))
-		var l: float = r * (1.62 if k == "atacar" else (1.02 if k == "pausa" else 1.18))
-		pad.draw_texture_rect(Ui.icono(_icono(k, hay)), Rect2(at - Vector2(l, l) / 2.0 - Vector2(0, r * 0.16 * nombre), Vector2(l, l)), false, Color(1, 1, 1, 0.95 * a))
-		if nombre > 0.0:
-			_letras(f, at + Vector2(-r * 1.2, r * 0.74), t, r * 2.4, 15 if r > 60.0 else (12 if r > 38.0 else 10), Color(Ui.HUESO, nombre * a))
+		var nombre: float = 1.0 if clasico or k == "usar" or t == "PARARSE" else clampf((APRENDIDO + 2.0 - float(usos.get(k, 0))) / 2.0, 0.0, 1.0)
+		Toques.pinta(pad, at, r, _icono(k, hay), t, nombre, a, lit, hint, LADO.get(k, 1.18))
 		var dos: String = _segundo(k, hay)
 		if dos != "":
 			var q: Vector2 = at + Vector2(-r, -r) * 0.72
@@ -490,25 +572,11 @@ func _draw_lista(f: Font, ft: Font) -> void:
 	var ver: String = lista[elegida] if elegida >= 0 else p.weapon
 	var w: Dictionary = main.W.pw[ver]
 	var t: String = "%s  ·  bloquea %d %%%s" % [String(w.n).to_upper(), int(round(p.block_of(ver) * 100.0)), "  ·  %d balas" % int(p.ammo[ver]) if w.has("gun") else ""]
-	_letras(ft, Vector2(r.get_center().x - 240.0, r.position.y - 20.0), t, 480.0, 18, Ui.HUESO)
+	Toques.letras(pad, ft, Vector2(r.get_center().x - 240.0, r.position.y - 20.0), t, 480.0, 18, Ui.HUESO)
 
 func _draw_joy() -> void:
 	var active: bool = fingers.values().has("joy")
-	var base: Vector2 = joy_at if active else Vector2(150.0 + borde, screen().y - 140.0)
-	pad.draw_circle(base, RADIO, Color(0.08, 0.05, 0.045, 0.34 if active else 0.22))
-	pad.draw_arc(base, RADIO, 0.0, TAU, 48, Color(0.70, 0.58, 0.48, 0.60 if active else 0.34), 2.0, true)
-	if active:
-		for i in range(4):
-			var d: Vector2 = Vector2.UP.rotated(i * PI / 2.0)
-			var c: Vector2 = base + d * (RADIO - 13.0)
-			pad.draw_colored_polygon(PackedVector2Array([c + d * 6.0, c + d.orthogonal() * 7.0 - d * 3.0, c - d.orthogonal() * 7.0 - d * 3.0]), Color(0.93, 0.88, 0.79, 0.55))
-	var corre: bool = joy_v.length() > 0.95
-	var perilla: Vector2 = base + joy_v * RADIO * 0.72
-	pad.draw_circle(perilla + Vector2(0, 2), 35.0, Color(0, 0, 0, 0.30 if active else 0.18))
-	pad.draw_circle(perilla, 33.0, Color(0.52, 0.12, 0.09, 0.88 if active else 0.42))
-	pad.draw_arc(perilla, 33.0, 0.0, TAU, 36, Color(1.0, 0.80, 0.38, 0.95) if corre else Color(0.93, 0.78, 0.62, 0.7 if active else 0.34), 3.0 if corre else 2.0, true)
-	if corre:
-		pad.draw_texture_rect(Ui.icono("bota"), Rect2(perilla - Vector2(19, 19), Vector2(38, 38)), false, Color(1, 1, 1, 0.9))
+	Toques.pinta_joy(pad, joy_at if active else sitios.joy[0], sitios.joy[1], joy_v, active, corre())
 
 # ---------------------------------------------------------------- Android
 func _notification(what: int) -> void:

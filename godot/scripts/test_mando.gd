@@ -141,10 +141,10 @@ func _menus() -> void:
 	var f := FileAccess.open(Ajustes.ruta, FileAccess.WRITE)
 	f.store_string('{"general": 9999, "calidad": "carisima", "vision": "ancha", "otro": 3, "vibrar": false}')
 	f.close()
-	Ajustes.v = Ajustes.FABRICA.duplicate()
+	Ajustes.v = Ajustes.FABRICA.duplicate(true)
 	Ajustes.lee()
 	_check(Ajustes.v.general == 100 and Ajustes.v.calidad == "auto" and Ajustes.v.vision == 78 and Ajustes.v.vibrar == false and not Ajustes.v.has("otro"), "un archivo raro se corrige: " + str(Ajustes.v))
-	Ajustes.v = Ajustes.FABRICA.duplicate()
+	Ajustes.v = Ajustes.FABRICA.duplicate(true)
 	Ajustes.aplica()
 	DirAccess.remove_absolute(Ajustes.ruta)
 	# flechas del teclado
@@ -164,7 +164,14 @@ func _menus() -> void:
 	_check(main.menus.kind == "dif" and _que(g.sel) == main.W.dif.normal.n, "Historia abre la dificultad en Normal: " + _que(g.sel))
 	await _shot("5_dificultad")
 	await _aprieta(JOY_BUTTON_A)
-	_check(main.jugando() and main.dif == "normal", "A empieza la partida")
+	_check(main.cine.active and main.cine.kind == "inicio" and main.dif == "normal", "A empieza la partida con su escena")
+	for i in range(900):
+		if main.cine.t > 0.6:
+			break
+		await get_tree().process_frame
+	await _aprieta(JOY_BUTTON_A)
+	await _cuadros(3)
+	_check(main.jugando(), "A salta la escena")
 
 # ---------------------------------------------------------------- jugando
 func _juego() -> void:
@@ -218,8 +225,14 @@ func _juego() -> void:
 	_eje(JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	await _wait(3)
 	_check(p.atk_cd > 0.0, "RT ataca")
-	await _wait(80)
-	_check(p.atk_cd > 0.0, "y mantenido sigue atacando")
+	var golpes: int = 0
+	var antes: float = p.atk_cd
+	for i in range(90):                      # se cuentan los golpes: mirar un solo instante falla si cae justo entre dos
+		await _wait(1)
+		if p.atk_cd > antes + 0.05:
+			golpes += 1
+		antes = p.atk_cd
+	_check(golpes >= 1, "y mantenido sigue atacando: %d golpes más" % golpes)
 	_eje(JOY_AXIS_TRIGGER_RIGHT, 0.0)
 	await _wait(60)
 	_eje(JOY_AXIS_TRIGGER_LEFT, 1.0)
@@ -367,11 +380,11 @@ func _encima() -> void:
 # ---------------------------------------------------------------- dibujos de cada marca
 func _estilos() -> void:
 	for q in [["Xbox Wireless Controller", "xbox"], ["PS5 Controller", "ps"], ["DualSense Wireless Controller", "ps"], ["Nintendo Switch Pro Controller", "nintendo"], ["USB Gamepad", "xbox"], ["Wireless Controller", "ps"]]:
-		_check(Mando._estilo_de(q[0]) == q[1], "%s es %s" % q)
+		_check(Mando.estilo_de(q[0]) == q[1], "%s es %s" % q)
 	Mando.activo = true
 	for e in ["xbox", "ps", "nintendo"]:
 		Mando.estilo = e
-		_check(not Mando.traduce("Tomaste la llave. (T para soltarla)").contains("(T "), "aviso en %s: %s" % [e, Mando.traduce("(T para soltarla) · pulsa B · tienda abierta (B)")])
+		_check(not Controles.traduce("Tomaste la llave. (T para soltarla)").contains("(T "), "aviso en %s: %s" % [e, Controles.traduce("(T para soltarla) · pulsa B · tienda abierta (B)")])
 	if main.shot_path != "":
 		var fondo := ColorRect.new()
 		fondo.color = Color(0.16, 0.12, 0.11)

@@ -57,6 +57,8 @@ var _espera: float = 0.0
 var _sale_t: float = 0.0
 var _ping_t: float = 0.0
 var _http: HTTPRequest = null
+var escena: bool = false          # esta partida abre con la escena inicial (solo la primera de la sala, no al reintentar)
+var _vista: bool = false
 var _busco: PacketPeerUDP = null
 var _busca_t: float = 0.0
 var _cola: Array = []             # lo que llega mientras la escena se arma
@@ -129,6 +131,7 @@ func une_en(n: String, dir: String) -> void:
 	_conecta("ws://%s:%d/ws" % [p[0], int(p[1]) if p.size() == 2 else PUERTO])
 
 func _prepara(n: String, wifi: bool) -> void:
+	_vista = false
 	sal()
 	nombre = limpia(n)
 	en_wifi = wifi
@@ -468,6 +471,7 @@ func _de_sala(de: int, t: String, q: Array) -> bool:
 			partida = int(q[2])
 			empezada = true
 			tarde = q.size() > 3 and q[3] == true
+			escena = q.size() > 4 and q[4] == true
 			_empieza()
 		["e", "sala"]:                                    # el anfitrión llevó a todos de vuelta a la sala
 			empezada = false
@@ -497,7 +501,9 @@ func empieza(m: String) -> void:
 	tarde = false
 	if relevo != null:
 		relevo.empezada = true
-	avisa(["empieza", modo, partida])
+	escena = modo != "endless" and not _vista
+	_vista = _vista or escena
+	avisa(["empieza", modo, partida, false, escena])
 	_manda_todo()
 	_empieza()
 

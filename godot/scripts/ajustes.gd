@@ -6,13 +6,17 @@ class_name Ajustes
 const CANALES := {"musica": "Musica", "efectos": "Efectos", "voces": "Voces"}
 const FABRICA := {
 	"general": 100, "musica": 100, "efectos": 100, "voces": 100,
-	"completa": false, "calidad": "auto", "vision": 78, "temblor": 100, "destellos": true, "letra": 100, "fps": false,
+	"completa": false, "calidad": "auto", "vision": 78, "temblor": 100, "destellos": true, "letra": 100, "caricaturas": true, "fps": false,
 	"raton": 100, "mando": 100, "dedo": 100, "invertir": false, "fijar": false, "apuntar": true, "vibrar": true, "botones": 100,
 	"nombre": "",                 # con el que se entra a las salas
+	"ensena": true, "lecciones": 0,      # tarjetas que explican los controles, y cuáles ya se aprendieron (leccion.gd)
+	"diseno": "comodo", "joystick": "suelto", "opacidad": 100,      # botones del celular (touch.gd)
+	"palancas": "normal",         # mando: con cuál se camina
+	"teclas_mias": {}, "botones_mios": {}, "toques_mios": {},      # solo lo que el jugador cambió: controles.gd y touch.gd
 }
 const PESTANAS := [["sonido", "Sonido"], ["imagen", "Imagen"], ["controles", "Controles"]]
 
-static var v: Dictionary = FABRICA.duplicate()
+static var v: Dictionary = FABRICA.duplicate(true)
 static var ruta: String = "user://ajustes.json"
 static var _leido: bool = false
 
@@ -21,13 +25,15 @@ static func prepara(en_prueba: bool = false) -> void:
 	if _leido:
 		return
 	_leido = true
-	v = FABRICA.duplicate()
+	v = FABRICA.duplicate(true)
 	# el juego ya instalado abre a pantalla completa; desde el editor o un .bat, en ventana
 	v.completa = OS.has_feature("template") and not OS.has_feature("mobile")
 	if en_prueba:
 		ruta = "user://prueba_ajustes.json"
 		DirAccess.remove_absolute(ruta)
+		v.ensena = false
 	lee()
+	Controles.prepara()
 	_canales()
 	aplica()
 
@@ -43,6 +49,9 @@ static func lee() -> void:
 			continue
 		if FABRICA[k] is bool and j[k] is bool:
 			v[k] = j[k]
+		elif FABRICA[k] is Dictionary:
+			if j[k] is Dictionary:
+				v[k] = Toques.limpia(j[k]) if k == "toques_mios" else Controles.limpia(k, j[k])
 		elif FABRICA[k] is int and (j[k] is float or j[k] is int):
 			var q: Array = _ficha(k)
 			v[k] = clampi(int(j[k]), q[3], q[4]) if not q.is_empty() else int(j[k])
@@ -58,6 +67,8 @@ static func guarda() -> void:
 
 static func pon(k: String, valor: Variant) -> void:
 	v[k] = valor
+	if k == "ensena":                   # volver a encenderlas es empezar de nuevo
+		v.lecciones = 0
 	if k == "general" or CANALES.has(k):
 		_volumen(k)
 	elif k == "completa":
@@ -65,7 +76,8 @@ static func pon(k: String, valor: Variant) -> void:
 
 static func de_fabrica(pestana: String, celular: bool, con_mando: bool) -> void:
 	for q in lista(pestana, celular, con_mando):
-		pon(q[0], FABRICA[q[0]])
+		if q[2] != "b":
+			pon(q[0], FABRICA[q[0]])
 
 static func aplica() -> void:
 	_volumen("general")
@@ -82,6 +94,16 @@ static func _canales() -> void:
 			var i: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, CANALES[k])
 			AudioServer.set_bus_send(i, "Master")
+	if AudioServer.get_bus_index("Sala") < 0:             # los efectos del mundo pasan antes por el eco del lugar (pasos.gd)
+		AudioServer.add_bus()
+		var i: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, "Sala")
+		AudioServer.set_bus_send(i, "Efectos")
+		var eco := AudioEffectReverb.new()
+		eco.predelay_msec = 28.0
+		eco.predelay_feedback = 0.15
+		eco.hipass = 0.25                                   # sin graves: que no retumbe
+		AudioServer.add_bus_effect(i, eco)
 
 static func _volumen(k: String) -> void:
 	var i: int = 0 if k == "general" else AudioServer.get_bus_index(CANALES[k])
@@ -115,6 +137,7 @@ static func tecla(ev: InputEvent) -> bool:
 
 # ---------------------------------------------------------------- lo que se ve en la pantalla de ajustes
 ## Fichas de cada pestaña. Número: [clave, nombre, "n", mínimo, máximo, paso, sufijo]. Opciones: [clave, nombre, "o", [[valor, nombre], ...]].
+## Botón que abre otra pantalla: [cuál, nombre, "b", texto].
 static func lista(pestana: String, celular: bool, con_mando: bool) -> Array:
 	var si_no := [[true, "Sí"], [false, "No"]]
 	match pestana:
@@ -125,19 +148,26 @@ static func lista(pestana: String, celular: bool, con_mando: bool) -> Array:
 			var out: Array = []
 			if con_ventana():
 				out.append(["completa", "Pantalla completa (F11)", "o", si_no])
-			out.append_array([["calidad", "Calidad gráfica", "o", [["auto", "Automática"], ["baja", "Baja"], ["media", "Media"], ["alta", "Alta"]]],
+			out.append_array([["calidad", "Calidad gráfica", "o", [["auto", "Automática"], ["patata", "Patata"], ["baja", "Baja"], ["media", "Media"], ["alta", "Alta"]]],
 				["vision", "Campo de visión", "n", 60, 100, 2, "°"], ["temblor", "Temblor de cámara", "n", 0, 100, 10, " %"],
-				["destellos", "Destellos fuertes", "o", si_no], ["letra", "Tamaño de los textos", "n", 80, 150, 10, " %"], ["fps", "Mostrar los FPS", "o", si_no]])
+				["destellos", "Destellos fuertes", "o", si_no], ["letra", "Tamaño de los textos", "n", 80, 150, 10, " %"],
+				["caricaturas", "Caricatura del autor al leer una nota", "o", si_no], ["fps", "Mostrar los FPS", "o", si_no]])
 			return out
 		"controles":
 			var out: Array = []
 			if celular:
-				out.append_array([["dedo", "Sensibilidad al mirar", "n", 30, 250, 10, " %"], ["botones", "Tamaño de los botones", "n", 80, 130, 5, " %"]])
+				out.append_array([["diseno", "Diseño de los botones", "o", [["comodo", "Cómodo: pocos"], ["clasico", "Clásico: todos"]]],
+					["acomoda", "Lugar y tamaño de cada botón", "b", "Acomodar"], ["dedo", "Sensibilidad al mirar", "n", 30, 250, 10, " %"],
+					["botones", "Tamaño de todos los botones", "n", 80, 130, 5, " %"], ["opacidad", "Qué tanto se ven", "n", 20, 100, 10, " %"],
+					["joystick", "Joystick", "o", [["suelto", "Donde pongas el dedo"], ["fijo", "Siempre en su lugar"]]]])
 			else:
-				out.append_array([["raton", "Sensibilidad del ratón", "n", 20, 300, 10, " %"], ["fijar", "Correr y agacharse sin mantener", "o", si_no]])
+				out.append_array([["teclas", "Teclas y botones del ratón", "b", "Cambiar"], ["raton", "Sensibilidad del ratón", "n", 20, 300, 10, " %"],
+					["fijar", "Correr y agacharse sin mantener", "o", si_no]])
 			if con_mando:
-				out.append_array([["mando", "Sensibilidad del mando", "n", 30, 250, 10, " %"], ["apuntar", "Ayuda para apuntar (mando)", "o", si_no]])
+				out.append_array([["mandos", "Botones del mando", "b", "Cambiar"], ["palancas", "Palancas del mando", "o", [["normal", "Caminar con la izquierda"], ["zurdo", "Caminar con la derecha"]]],
+					["mando", "Sensibilidad del mando", "n", 30, 250, 10, " %"], ["apuntar", "Ayuda para apuntar (mando)", "o", si_no]])
 			out.append(["invertir", "Invertir arriba y abajo al mirar", "o", si_no])
+			out.append(["ensena", "Enseñarme los controles mientras juego", "o", si_no])
 			if con_mando or celular:
 				out.append(["vibrar", "Vibración", "o", si_no])
 			return out

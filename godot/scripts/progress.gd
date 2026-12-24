@@ -314,5 +314,5 @@ func _process(delta: float) -> void:
 		if panel_t <= 0.0:
 			panel.queue_free()
 			panel = null
-	elif not queue.is_empty() and not main.minigame.active and not (main.cine.active and main.cine.kind in ["llegada", "muerte", "jefes"]):      # sin tapar las escenas ni las instrucciones
+	elif not queue.is_empty() and not main.minigame.active and not main.cine.active:      # sin tapar las escenas ni las instrucciones
 		_show_next()

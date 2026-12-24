@@ -17,7 +17,6 @@ const PLANTAS := {"tex_pino": 1.25, "tex_pasto": 1.75, "tex_palma": 1.5, "tex_ma
 const PANTALLAS := {"s_pantallas_luz": 1.15, "s_tienda_luz": 0.95, "s_cortinas_luz": 1.1}
 static var _mats: Dictionary = {}
 static var _halos: Dictionary = {}
-static var _bola: GradientTexture2D
 static var _vestidas: Dictionary = {}
 static var _escenas: Dictionary = {}      # modelos ya leídos: muchos se repiten (notas, cuadros, jaulas, comida)
 static var _reflejo: Sky
@@ -40,6 +39,13 @@ static func _nuevo(n: String) -> Material:
 		q.resource_name = n
 		q.render_priority = -1
 		return q
+	if n == "luz_tubo":           # tanques de ensayo: el líquido y lo que flota adentro
+		var tu := ShaderMaterial.new()
+		tu.resource_name = n
+		tu.shader = load("res://scripts/tanque.gdshader")
+		tu.set_shader_parameter("ser", _tex("s_tanque_c"))
+		tu.set_shader_parameter("olas", _tex("s_olas_c"))
+		return tu
 	if LUCES.has(n):
 		var l := Tipos.plano(Color(LUCES[n][0].r * LUCES[n][1], LUCES[n][0].g * LUCES[n][1], LUCES[n][0].b * LUCES[n][1]), _tex("s_ventana_c") if n == "luz_ventana" else null)
 		l.resource_name = n
@@ -241,24 +247,18 @@ static func malla(modelo: String) -> Mesh:
 	todo.free()
 	return me
 
-## Resplandor suave para que se note de lejos lo que se puede recoger.
-static func halo(c: Color, lado: float = 0.55) -> MeshInstance3D:
-	var k: String = "%s_%.2f" % [c.to_html(), lado]
+## Resplandor suave para que se note de lejos lo que se puede recoger. suelo = a cuánto está lo que hay debajo.
+static func halo(c: Color, lado: float = 0.55, suelo: float = 0.08) -> MeshInstance3D:
+	var k: String = "%s_%.2f_%.2f" % [c.to_html(), lado, suelo]
 	if not _halos.has(k):
-		if _bola == null:
-			_bola = GradientTexture2D.new()
-			_bola.width = 64
-			_bola.height = 64
-			_bola.fill = GradientTexture2D.FILL_RADIAL
-			_bola.fill_from = Vector2(0.5, 0.5)
-			_bola.fill_to = Vector2(0.5, 0.0)
-			var g := Gradient.new()
-			g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-			g.colors = PackedColorArray([Color(1, 1, 1), Color(0.32, 0.32, 0.32), Color(0, 0, 0)])
-			_bola.gradient = g
 		var q := QuadMesh.new()
 		q.size = Vector2(lado, lado)
-		q.material = Tipos.cartel(c, _bola, true)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://arte/halo.gdshader")
+		m.set_shader_parameter("color", c)
+		m.set_shader_parameter("lado", lado)
+		m.set_shader_parameter("suelo", suelo)
+		q.material = m
 		_halos[k] = q
 	var mi := MeshInstance3D.new()
 	mi.mesh = _halos[k]
@@ -288,8 +288,11 @@ static func astro(giro: Vector3, c: Color, fuerza: float, centro: Vector3 = Vect
 	l.light_energy = fuerza
 	l.omni_range = lejos * 4.0
 	l.omni_attenuation = 0.0001
-	l.position = centro + Basis.from_euler(giro * PI / 180.0).z * lejos
+	l.position = astro_en(giro, centro, lejos)
 	return l
+
+static func astro_en(giro: Vector3, centro: Vector3 = Vector3.ZERO, lejos: float = 600.0) -> Vector3:
+	return centro + Basis.from_euler(giro * PI / 180.0).z * lejos
 
 ## Agua del pasillo inundado, con chispas.
 static func agua(w: float, d: float) -> MeshInstance3D:

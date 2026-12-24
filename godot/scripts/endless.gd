@@ -128,7 +128,7 @@ func buy_look(tab: String, id: String) -> bool:
 	save.coins -= int(it[2])
 	save.own[tab + ":" + id] = 1
 	wear(tab, id)
-	main.sfx_ui("buy")
+	main.sfx_ui("compra")
 	return true
 
 func wear(tab: String, id: String) -> void:
@@ -173,6 +173,7 @@ func _build() -> void:
 		main._body_box(self, Vector3(r[0] + r[2] / 2.0, h / 2.0, r[1] + r[3] / 2.0), Vector3(r[2], h, r[3]), null, 1)
 		main.walls_data.append({"r": r, "h": null})
 	main.floors.append({"n": "Arena", "x": x0, "z": z0, "w": w, "d": d})
+	main.rehace_rumbo()
 	# franja de alarma: ámbar en el descanso, roja durante la oleada
 	strip_mat = _unshaded(Color(1.0, 0.63, 0.25))
 	for s in [[w - 1.0, 0.06, cx, z0 + 0.43], [w - 1.0, 0.06, cx, z0 + d - 0.43], [0.06, d - 1.0, x0 + 0.43, cz], [0.06, d - 1.0, x0 + w - 0.43, cz]]:
@@ -222,10 +223,11 @@ func start() -> void:
 	result = {}
 	best0 = save.best
 	faltan = 0
-	# fuera la historia: sus enemigos no existen en la arena
-	for e in main.enemies:
-		e.queue_free()
-	main.enemies.clear()
+	# fuera la historia: sus enemigos y sus monedas no existen en la arena
+	for l in [main.enemies, main.coin_nodes]:
+		for e in l:
+			e.queue_free()
+		l.clear()
 	main.boss = null
 	main.dif = "normal"
 	main.dif_d = main.W.dif["normal"]
@@ -324,7 +326,7 @@ func _ola(n: int, total: int) -> void:
 	if n >= 98:
 		Rig.warm(["skibidi"])
 	banner("OLEADA %d" % n, "¡SKIBIDI INODORO!" if is_boss else ("Oleada especial: " + theme if theme != "" else "%d enemigos" % total))
-	main.tone(60 if is_boss else 70, 0.9, 0.12)
+	main.suena("oleada_jefe" if is_boss else "oleada")
 
 ## Estadísticas de un tipo ya escaladas a la oleada.
 func stats(t: String) -> Dictionary:
@@ -414,7 +416,7 @@ func on_kill(e: Node) -> void:
 		write()
 		boss = null
 		banner("SKIBIDI INODORO DERROTADO", "Ganaste el título «Rey del Inodoro»")
-		main.tone(880, 0.5, 0.1)
+		main.suena_en("cisterna", e.global_position, 2.0, 0.85)
 
 func clear_wave() -> void:
 	if main.coop != null:
@@ -442,15 +444,16 @@ func _limpia() -> void:
 	if wave_n % 10 == 0:
 		tm = 1500
 		banner("ARMERÍA ABIERTA", "Oleada %d superada · armaduras, escudos y magia · %s · 25 s" % [wave_n, "toca ARMERÍA" if main.hud.con_dedos() else "pulsa B"])
-		main.tone(520, 0.3, 0.07)
+		main.suena("oleada_fin")
+		main.suena("armeria")
 	else:
 		banner("OLEADA %d SUPERADA" % wave_n, "+1 moneda · siguiente en 10 s · tienda abierta" + ("" if main.hud.con_dedos() else " (B)"))
-		main.tone(660, 0.25, 0.07)
+		main.suena("oleada_fin")
 
 func armory_open() -> bool:
 	return on and state == "rest" and wave_n > 0 and wave_n % 10 == 0
 
-## Tecla B: armería (cada 10 oleadas) o la tienda de armas, solo entre oleadas.
+## Armería (cada 10 oleadas) o la tienda de armas, solo entre oleadas.
 func open_shop() -> void:
 	if over or main.player.dead:
 		return
@@ -471,10 +474,15 @@ func _spawn_pickups() -> void:
 		for j in range(30):
 			var x: float = a.x0 + 3.0 + randf() * (a.w - 6.0)
 			var z: float = a.z0 + 3.0 + randf() * (a.d - 6.0)
-			if main._point_in_wall(x, z):
+			if main._point_in_wall(x, z) or _ocupado(x, z):
 				continue
 			add_pickup(kind, Vector3(x, 0, z))
 			break
+
+## Ni pegada a otra caja (se tomarían las dos de una vez) ni a los pies de un jugador.
+func _ocupado(x: float, z: float) -> bool:
+	return pickups.any(func(k): return Vector2(k.x - x, k.z - z).length() < 4.0) \
+		or main.jugadores().any(func(q): return Vector2(q.global_position.x - x, q.global_position.z - z).length() < 4.0)
 
 func add_pickup(kind: String, pos: Vector3, numero: int = -1) -> void:
 	if numero < 0:
@@ -487,11 +495,10 @@ func add_pickup(kind: String, pos: Vector3, numero: int = -1) -> void:
 	add_child(root)
 	model.position = Vector3(0, 0.04, 0)
 	root.add_child(model)
-	var ring: MeshInstance3D = main.hazards.floor_mark(main.hazards.ring_mesh(0.78), Color(0.25, 1.0, 0.38, 0.6) if kind == "botiquin" else Color(1.0, 0.82, 0.25, 0.6))
-	ring.scale = Vector3(0.45, 1.0, 0.45)
+	var ring: MeshInstance3D = Magia.marca(Magia.ARO, Color(0.10, 1.0, 0.22) if kind == "botiquin" else Color(1.0, 0.68, 0.10), Vector2(0.52, 0.52))
 	ring.position.y = 0.03
 	root.add_child(ring)
-	pickups.append({"n": root, "box": model, "k": kind, "x": pos.x, "z": pos.z, "id": numero, "pedida": 0})
+	pickups.append({"n": root, "box": model, "k": kind, "x": pos.x, "z": pos.z, "id": numero, "pedida": 0, "pisada": false})
 	while pickups.size() > 8:
 		pickups.pop_front().n.queue_free()
 
@@ -502,12 +509,25 @@ func _cajas() -> void:
 		k.box.rotation.y += 0.03
 		k.pedida -= 1
 		if p.dead or k.pedida > 0 or Vector2(p.global_position.x - k.x, p.global_position.z - k.z).length() >= 1.1:
+			k.pisada = false
+			continue
+		if not _sirve(k):
 			continue
 		if main.manda():
 			_da_caja(i, main.clave_de(p))
 		else:
 			k.pedida = 40
 			main.coop.pide(["caja", k.id])
+
+## Con toda la vida, o sin un arma de fuego, la caja se queda en el piso para después.
+func _sirve(k: Dictionary) -> bool:
+	var p = main.player
+	if p.hp < p.mhp if k.k == "botiquin" else (p.owned.has("pistola") or p.owned.has("escopeta")):
+		return true
+	if not k.pisada:
+		k.pisada = true
+		main.hud.say("Tienes toda la vida. Mejor lo dejas para después." if k.k == "botiquin" else "Munición: compra una pistola o escopeta en la tienda (B).", 2.5)
+	return false
 
 func _da_caja(i: int, quien: int) -> void:
 	var k: Dictionary = pickups[i]
@@ -538,17 +558,14 @@ func use_pickup(kind: String) -> void:
 	if kind == "botiquin":
 		p.heal(p.mhp * 0.4)
 		main.hud.say("+40 % de vida.", 2.0)
-		main.tone(700, 0.2, 0.07)
+		main.suena("cura")
 		return
-	var any := false
 	if p.owned.has("pistola"):
 		p.ammo.pistola += 12
-		any = true
 	if p.owned.has("escopeta"):
 		p.ammo.escopeta += 6
-		any = true
-	main.hud.say("Munición recogida." if any else "Munición: compra una pistola o escopeta en la tienda (B).", 2.5)
-	main.tone(900, 0.12, 0.06)
+	main.hud.say("Munición recogida.", 2.5)
+	main.suena("municion")
 
 # ---------------------------------------------------------------- bucle
 func tick() -> void:
@@ -560,7 +577,7 @@ func tick() -> void:
 		if tm <= 0 and main.manda():
 			start_wave(wave_n + 1)
 		elif tm > 0 and tm <= 180 and tm % 60 == 0:
-			main.tone(500, 0.15, 0.06)
+			main.suena("cuenta")
 	elif main.manda():
 		if not queue.is_empty() and alive() < cap:
 			sc -= 1
@@ -600,11 +617,9 @@ func _explota(e: Node) -> void:
 	var lejos: float = at.distance_to(main.player.global_position)
 	if lejos < 3.2:
 		main.player.hurt(e.dmg, at, e, "f", false, main.player.FRENA)
-	main.hazards.wave(at, 1.1, Color(1.0, 0.45, 0.1))
-	main.hazards.spark(at + Vector3(0, 1.0, 0), 24, Color(1.0, 0.55, 0.1))
-	main.hazards.puff(at + Vector3(0, 0.6, 0), 14)
+	main.hazards.magia.explosion(at + Vector3(0, 0.9, 0), 2.5)
+	main.hazards.magia.cascotes(at, 12, 1.1)
 	if lejos < 14.0:
-		main.tone(60, 0.6, 0.16)
 		main.player.shake = maxf(main.player.shake, 0.8 * clampf(1.4 - lejos / 10.0, 0.0, 1.0))
 
 # ---------------------------------------------------------------- entre varios
@@ -746,6 +761,13 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(root)
 	var y: float = 4.0 if main.touch_on else 10.0
+	var humo := TextureRect.new()              # sombra suave detrás: arriba cuelgan lámparas y el número tiene que leerse igual
+	humo.texture = Ui.humo()
+	humo.stretch_mode = TextureRect.STRETCH_SCALE
+	humo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	humo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(humo)
+	_top(humo, -96.0, 620, 208)
 	var cen: VBoxContainer = Ui.pila(root, 4)
 	_top(cen, y, 700, 100)
 	var caja: PanelContainer = Ui.panel(cen, Ui.cinta(false, Vector2(64, 2)))
@@ -781,7 +803,7 @@ func _build_hud() -> void:
 	l_shop.offset_top = 240.0
 	l_shop.offset_bottom = 280.0
 	var sf: HBoxContainer = Ui.fila(l_shop, 9)
-	Ui.tecla(sf, "B", 32)
+	Ui.tecla(sf, "@tienda", 32)
 	shop_ico = Ui.ver_icono(sf, "carrito", 28)
 	shop_txt = Ui.texto(sf, "Tienda", 19, Ui.ORO, "fuerte")
 	l_shop.visible = false
@@ -827,7 +849,5 @@ func _process(delta: float) -> void:
 	main.hud.vida.poner_mana(armory.mana / armory.mana_max if armory.has_magic() else -1.0)
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if not on or not (ev is InputEventKey) or not ev.pressed or ev.echo:
-		return
-	if ev.physical_keycode == KEY_B and not over and not main.menus.is_open() and not main.hud.paused_menu and not main.hud.note_open:
+	if on and Controles.baja(ev) and Controles.cual(ev) == "tienda" and not over and not main.menus.is_open() and not main.hud.paused_menu and not main.hud.note_open:
 		open_shop()

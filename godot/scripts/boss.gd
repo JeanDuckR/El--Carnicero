@@ -55,8 +55,8 @@ var said_immune: bool = false
 var wander: float = 0.0
 var moving: bool = false
 var _anim_t: float = 0.0
-var _warn: Node3D
-var _warn_disc: Node3D
+var _warn: MeshInstance3D
+var va: Vector3                   # por dónde se llega hasta la presa
 var _strip: MeshInstance3D
 var _aura: MeshInstance3D
 
@@ -176,7 +176,7 @@ func leave() -> void:
 
 func _immune() -> void:
 	main.hazards.steam(global_position + Vector3(0, 1.2, 0), 4, Color(0.05, 0.02, 0.02))
-	main.tone(260, 0.12, 0.04)
+	main.suena_en("protegido", global_position + Vector3(0, 1.2, 0))
 	if not said_immune and global_position.distance_to(main.player.global_position) < 12.0:
 		said_immune = true
 		main.hud.say("Las páginas del diario protegen a Kimey Pinto. Destrúyelas primero.", 5.0)
@@ -280,7 +280,6 @@ func _rompe(i: int) -> void:
 	p.on = false
 	p.node.visible = false
 	main.hazards.confetti(p.node.global_position)
-	main.sfx_ui("break")
 	var left := pages_left()
 	shown_hp = maxf(max_hp * 0.04, max_hp * float(left) / PAGES)
 	if left == 0 and not vuln:
@@ -337,6 +336,7 @@ func _physics_process(delta: float) -> void:
 	if app > 0.0:
 		return
 	var dir: Vector3 = to / maxf(d, 0.001)
+	va = _hacia(pl, dir, delta)
 	if not (_extra_writer(d, dir) if kind == "escritor" else _extra(d, dir)):
 		if kind == "escritor":
 			_ai_writer(d, dir)
@@ -391,6 +391,9 @@ func _move(dir: Vector3, per_tick: float) -> void:
 
 func _face(dir: Vector3, k: float = 0.2) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), k)
+
+func _cede() -> bool:
+	return false
 
 func _sees() -> bool:
 	return main.has_los(global_position + Vector3(0, 1.4, 0), presa.global_position + Vector3(0, 1.2, 0))
@@ -472,7 +475,7 @@ func _extra(d: float, dir: Vector3) -> bool:
 		if cdt > 0 and randf() < 0.5:
 			cdt -= 1
 		if d > rng * 0.8 and chg <= 0 and sl <= 0 and hit_at <= 0:
-			_move(dir, spd / 60.0 * 0.35)
+			_move(va, spd / 60.0 * 0.35)
 	# combo: hasta dos golpes más; el último es un mazazo
 	if combo > 0 and atk <= 0 and hit_at <= 0 and sl <= 0 and chg <= 0 and ticks >= combo_at:
 		if d < rng * 1.2:
@@ -497,7 +500,7 @@ func _extra(d: float, dir: Vector3) -> bool:
 
 func _ai_brute(d: float, dir: Vector3) -> void:
 	var speed: float = spd / 60.0
-	_face(dir)
+	_face(dir if lo_ve or va == Vector3.ZERO else va)
 	if sl > 0:
 		sl -= 1
 		if sl == 14:
@@ -535,9 +538,9 @@ func _ai_brute(d: float, dir: Vector3) -> void:
 		_anim("aviso", 0, true)
 		_todos("_grita")
 		return
-	if d > rng * 0.8:
-		_move(dir, speed)
-	if d < rng and cdt <= 0 and hit_at <= 0:
+	if d > rng * 0.8 or not lo_ve:
+		_move(va, speed)
+	if d < rng and cdt <= 0 and hit_at <= 0 and lo_ve:
 		cdt = int(cd_max)
 		heavy = false
 		_strike(14, "golpe1")
@@ -639,7 +642,10 @@ func _ai_writer(d: float, dir: Vector3) -> void:
 			sd = 1.0 if randf() < 0.5 else -1.0
 		var rad: float = 1.0 if d > 4.6 else (-1.0 if d < 3.0 else 0.0)
 		var zig: float = sin(ticks * 0.15) * 0.6
-		_move(side_dir + dir * rad * 0.8 + side_dir * zig, speed * 1.25)
+		if lo_ve:
+			_move(side_dir + dir * rad * 0.8 + side_dir * zig, speed * 1.25)
+		else:                                            # te escondiste: deja de dar vueltas y va a buscarte
+			_move(va, speed * 1.25)
 		if randf() < 0.01:
 			sd = -sd
 		phase_t -= 1
@@ -679,7 +685,7 @@ func _enfurece() -> void:
 		"escritor": "Kimey Pinto: \"¡Mis páginas! ¡Me las vas a pagar con sangre!\""}[kind]
 	_dice(line)
 	_grita()
-	main.tone(68, 1.3, 0.14)
+	main.suena_en("furia", global_position)
 	main.hazards.wave(global_position, 0.7, Color(1.0, 0.23, 0.12))
 	main.hazards.spark(global_position + Vector3(0, 1.2, 0), 24, Color(1.0, 0.45, 0.15))
 	if global_position.distance_to(main.player.global_position) < 12.0:
@@ -726,7 +732,7 @@ func _process(delta: float) -> void:
 		if app <= 48.0 and not landed:
 			landed = true
 			main.hazards.puff(global_position + Vector3(0, 0.1, 0), 18)
-			main.tone(50, 0.6, 0.14)
+			main.suena_en("aterriza", global_position)
 			_grita()
 			if global_position.distance_to(main.player.global_position) < 14.0:
 				main.player.shake = 0.9
@@ -756,34 +762,24 @@ func _hide_marks() -> void:
 func _marks(tt: float) -> void:
 	if sl > 14 and app <= 0.0:
 		if _warn == null:
-			_warn = Node3D.new()
-			var ring: MeshInstance3D = main.hazards.floor_mark(main.hazards.ring_mesh(0.9), Color(1.0, 0.08, 0.03, 0.7))
-			_warn_disc = main.hazards.floor_mark(main.hazards.ring_mesh(0.0), Color(0.82, 0.04, 0.02, 0.3))
-			ring.scale = Vector3(5.6, 1, 5.6)
-			_warn.add_child(ring)
-			_warn.add_child(_warn_disc)
+			_warn = Magia.marca(Magia.AVISO, Color(1.0, 0.07, 0.02), Vector2(5.6, 5.6))
 			add_child(_warn)
 		_warn.visible = true
 		_warn.position.y = 0.06 - position.y
-		var u: float = minf(1.0, (54.0 - sl) / 40.0)
-		_warn_disc.scale = Vector3(5.6 * u + 0.01, 1, 5.6 * u + 0.01)
+		Magia.llena(_warn, minf(1.0, (54.0 - sl) / 40.0))
 	elif _warn != null:
 		_warn.visible = false
 	if chw > 0:
 		if _strip == null:
-			var box := BoxMesh.new()
-			box.size = Vector3(0.7, 0.01, 4.6)
-			_strip = main.hazards.floor_mark(box, Color(1.0, 0.08, 0.03, 0.55))
+			_strip = Magia.marca(Magia.FRANJA, Color(1.0, 0.07, 0.02), Vector2(0.42, 2.3))
 			add_child(_strip)
 		_strip.visible = true
 		_strip.position = Vector3(0, 0.07 - position.y, -2.3)
-		_strip.transparency = 0.0
-		_strip.scale.x = 0.85 + 0.25 * absf(sin(tt * 16.0))
 	elif _strip != null:
 		_strip.visible = false
 	if rage:
 		if _aura == null:
-			_aura = main.hazards.glow(Color(1.0, 0.16, 0.06, 0.34), 2.9)
+			_aura = Est.halo(Color(0.40, 0.055, 0.02), 2.9, 1.05)
 			_aura.position.y = 1.05
 			add_child(_aura)
 		_aura.visible = true

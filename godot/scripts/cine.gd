@@ -1,18 +1,19 @@
 extends Node3D
-## Cinemáticas: llegada y muerte del capataz, los tres finales, sus créditos, la playa y su escena poscréditos (noticias.gd).
+## Cinemáticas: la que abre la historia (inicio.gd), llegada y muerte del capataz, los tres finales, sus créditos, la playa y su escena poscréditos (noticias.gd).
 ## Tiempos, cámaras y textos copiados de boss.js, cine21.js y ending18.js del juego original.
 ## Los ángulos originales miran a +Z; aquí los modelos miran a -Z, por eso se suma PI.
 
-const DURATION := {"jefes": 7.2, "llegada": 14.4, "muerte": 4.8, "fuga": 9.6, "revolucion": 12.5, "carnicero": 11.2, "creditos": 46.0, "playa": 70.0, "noticias": Noticias.DURA}
+const DURATION := {"inicio": Inicio.MARCAS.fin, "jefes": 7.2, "llegada": 14.4, "muerte": 4.8, "fuga": 9.6, "revolucion": 12.5, "carnicero": 11.2, "creditos": 46.0, "playa": 70.0, "noticias": Noticias.DURA}
 const FOV := 75.0
-const COMPARTIDAS := ["llegada", "muerte", "jefes"]      # entre varios las ven todos a la vez y las corta el anfitrión
-const CUTP1 := [Vector2(13.25, 30.75), Vector2(13.2, 33.6), Vector2(12.6, 35.35)]
-const CUTP2 := [Vector2(15.1, 35.35), Vector2(13.3, 34.55), Vector2(13.1, 31.2), Vector2(13.3, 28.8)]
+const COMPARTIDAS := ["inicio", "llegada", "muerte", "jefes"]      # entre varios las ven todos a la vez y las corta el anfitrión
+const CUTP1 := [Vector2(13.25, 30.75), Vector2(12.9, 33.6), Vector2(11.48, 35.25)]
+const CUTP2 := [Vector2(15.1, 35.15), Vector2(13.3, 34.55), Vector2(13.1, 31.2), Vector2(13.3, 28.8)]
 ## qué es cada línea: t título, s bajada, h cargo, n nombre, p texto, f fin
 const CREDITOS := [["t", "CARNE DE CORRAL"], ["s", "Carnicería La Matanza S.A."], ["h", "IDEA Y DIRECCIÓN"], ["n", "JeanDuckR"],
 	["h", "VOCES"], ["n", "Kimey Pinto"], ["n", "Gaspar Kerrol"], ["n", "Valentino Torres"], ["n", "Zahir Robinson"], ["n", "Alonso Menz"], ["n", "Benjamín Pérez"], ["n", "Javier Simpape"], ["n", "Alonso Pezuña"], ["n", "Damián Quiroz"],
 	["h", "PROGRAMACIÓN, ARTE Y SONIDO"], ["n", "JeanDuckR con Claude"],
 	["h", "MÚSICA DEL MENÚ"], ["n", "«Balefire», de Scott Buckley"], ["p", "Licencia CC BY 4.0 · www.scottbuckley.com.au"], ["h", "GRACIAS POR JUGAR"], ["p", "Ningún cerdo fue procesado durante la realización de este juego."], ["f", "FIN"]]
+const SIGUE := ["inicio", "llegada", "muerte", "jefes"]      # después de estas se sigue jugando
 const PASILLO := Vector2(26.6, 6.5)      # dónde espera la cámara en los créditos del carnicero
 
 var main: Node
@@ -37,6 +38,9 @@ var roll: VBoxContainer
 var de: String = ""          # el final que se acaba de ver
 var luz_era: bool = true     # si la linterna estaba prendida antes de la escena
 var luna: Light3D
+var alba: MeshInstance3D
+const BARROTES := 17.30        # la hoja derecha del portón: ahí el tirante pasa por encima de la cabeza
+const SOL := Vector3(-16, -158, 0)      # de dónde alumbra al amanecer: donde está pintado, un poco más alto (SOL_ALBA, en superficies.py)
 var noche: Dictionary = {}   # niebla, fondo y luz ambiente de antes del final
 var van: Node3D
 var van_door: Node3D
@@ -46,18 +50,20 @@ var van_lights: Array = []
 var van_wheels: Array = []
 var van_glow: OmniLight3D
 var van_body: StaticBody3D
+const CAMION := [13.9, 29.0, 2.2, 5.0]      # x, z, ancho y largo de lo que choca del camión del capataz
 var road: Node3D
 var av: Rig
 var allies: Array = []
 var beach: Playa
 var beach_env: Environment
 var noti: Noticias
+var ini: Inicio
 var _sonidos: int = -1            # tarea que calcula los sonidos largos en otro hilo
 var fin_lbl: Label
 var boss_center: Vector3
 var boss_angle: float = 0.0
-var sounds: Dictionary = {}
 var loops: Array = []
+var mudo: bool = false              # recién saltada: lo que quedaba por sonar no suena todo junto
 
 func setup(m: Node) -> void:
 	main = m
@@ -100,7 +106,7 @@ func setup(m: Node) -> void:
 		Ui.ver_icono(skip_lbl, "mano", 26)
 		Ui.contorno(Ui.texto(skip_lbl, "Toca para saltar", 15, Ui.HUESO, "fuerte"), 4)
 	else:
-		Ui.tecla(skip_lbl, "E", 26, "A")
+		Ui.tecla(skip_lbl, "@usar", 26, "A")
 		Ui.contorno(Ui.texto(skip_lbl, "Saltar", 16, Ui.HUESO, "fuerte"), 4)
 
 ## Ajustes: tamaño de los subtítulos.
@@ -152,14 +158,26 @@ func play_sound(s: AudioStream, db: float = 0.0, keep: bool = false, tono: float
 		loops.append(p)
 	else:
 		p.finished.connect(p.queue_free)
+		if mudo:
+			p.volume_db = -80.0
 	p.play()
 	return p
 
-func snd(f: float, dur: float, vol: float) -> void:
-	var key: String = "%.0f_%.2f_%.3f" % [f, dur, vol]
-	if not sounds.has(key):
-		sounds[key] = Synth.saw(f, dur, vol)
-	play_sound(sounds[key])
+## Al saltar la escena se apaga lo que estaba sonando.
+func _calla() -> void:
+	for p in get_children():
+		if p is AudioStreamPlayer and not p in loops:
+			var tw: Tween = p.create_tween()
+			tw.tween_property(p, "volume_db", -60.0, 0.2)
+			tw.tween_callback(p.queue_free)
+
+## Un sonido de sonidos.gd.
+func son(n: String, db: float = 0.0, tono: float = 1.0) -> void:
+	play_sound(main._stream(Sonidos.ruta(n)), Sonidos.TABLA[n][1] + db, false, tono)
+
+## Una pisada: los mismos pasos que se oyen al jugar.
+func pisa(suelo: String, db: float, tono: float = 1.0) -> void:
+	play_sound(main.pasos._uno(suelo), db, false, tono * randf_range(0.95, 1.05))
 
 func bolt(v: float) -> void:
 	bolt_rect.color.a = 0.6 if Ajustes.v.destellos else 0.16
@@ -201,6 +219,7 @@ func play(k: String, done: Callable = Callable()) -> void:
 	cam.environment = null
 	cam.current = true
 	match k:
+		"inicio": _start_opening()
 		"llegada": _start_arrival()
 		"muerte": _start_death()
 		"jefes": _start_attic()
@@ -216,6 +235,8 @@ func skip() -> void:
 	if active and kind == "noticias" and t < 1.2:       # quien saltó los créditos no se la salta sin querer con el mismo toque
 		fx["salta"] = fx.has("cargando") and t <= 0.0
 	elif active and t >= 0.4:
+		_calla()
+		mudo = true
 		if kind == "llegada" and t < 12.9:
 			t = 12.9
 		else:
@@ -226,9 +247,13 @@ func stop() -> void:
 		return
 	active = false
 	var k: String = kind
+	if t < DURATION[k] - 0.3:           # la cortó el anfitrión
+		_calla()
 	if main.coop != null and main.coop.host and COMPARTIDAS.has(k):
 		main.coop.fin_escena(k)
-	if k == "llegada":
+	if k == "inicio":
+		_end_opening()
+	elif k == "llegada":
 		_end_arrival()
 	elif k == "jefes":
 		_end_attic()
@@ -237,7 +262,9 @@ func stop() -> void:
 	for p in loops:
 		p.queue_free()
 	loops.clear()
-	if k == "muerte" or k == "llegada" or k == "jefes":
+	if k == "muerte":
+		main.salas.recogibles(true)
+	if SIGUE.has(k):
 		# el juego sigue: devolver cámara y HUD
 		ui.visible = false
 		lamp.visible = false
@@ -255,6 +282,7 @@ func stop() -> void:
 
 # quita lo que puso un final (solo lo usa la autoprueba, que ve los tres seguidos)
 func reset_world() -> void:
+	main.salas.recogibles(true)
 	road.queue_free()
 	if van != null:
 		van.position.x = 15.0
@@ -290,8 +318,7 @@ func clear_ui() -> void:
 func _unhandled_input(ev: InputEvent) -> void:
 	if not active:
 		return
-	var press: bool = (ev is InputEventKey and ev.pressed and not ev.echo and ev.physical_keycode in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]) or (ev is InputEventMouseButton and ev.pressed)
-	if press:
+	if ev is InputEventMouseButton and ev.pressed or Controles.baja(ev) and (Controles.cual(ev) == "usar" or ev.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]):
 		main._e_down = true
 		skip()
 		get_viewport().set_input_as_handled()
@@ -301,6 +328,7 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	_frame(delta)
+	mudo = false
 	if t >= DURATION[kind]:
 		stop()
 
@@ -334,6 +362,7 @@ func _frame(delta: float) -> void:
 		skip_lbl.position = Vector2(vp.x * 0.035, 78.0 * vp.y / 720.0)
 	bolt_rect.color.a = maxf(0.0, bolt_rect.color.a - delta * 2.2)
 	match kind:
+		"inicio": _opening(delta)
 		"llegada": _arrival(delta)
 		"muerte": _death()
 		"jefes": _attic(delta)
@@ -358,6 +387,42 @@ func _subtitulo_tele(vp: Vector2) -> void:
 		var ancho: float = sub_lbl.get_theme_font("font").get_multiline_string_size(sub_lbl.text, HORIZONTAL_ALIGNMENT_CENTER, sub_lbl.size.x, sub_lbl.get_theme_font_size("font_size")).x
 		var arriba: float = 26.0 if quien_lbl.text != "" else 4.0
 		noti.tv.caja = Rect2((vp.x - ancho) / 2.0 - 16.0, sub_lbl.position.y - arriba, ancho + 32.0, sub_lbl.size.y + arriba + 4.0)
+
+# ---------------------------------------------------------------- la que abre la historia
+func _start_opening() -> void:
+	ini = Inicio.new(self)
+	add_child(ini)
+	fx["cargando"] = true
+
+func _opening(delta: float) -> void:
+	if fx.has("cargando"):              # a oscuras hasta tener todo leído (y a todos, si se juega entre varios)
+		t = 0.0
+		fade_rect.color.a = 1.0
+		if not ini.lista() or (main.coop != null and not main.coop.todos_listos()):
+			return
+		fx.erase("cargando")
+		ini.suena()
+	ini.cuadro(t, delta)
+
+## La imagen vuelve de a poco, ya con el jugador al mando y sacando la cuchilla.
+func _end_opening() -> void:
+	ini.quita()
+	ini = null
+	fade_rect.color.a = 0.0
+	lamp.light_energy = 0.55
+	var velo := CanvasLayer.new()
+	velo.layer = 7
+	var c := ColorRect.new()
+	c.color = Color.BLACK
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	velo.add_child(c)
+	add_child(velo)
+	var tw: Tween = velo.create_tween()
+	tw.tween_property(c, "color:a", 0.0, 1.1).set_ease(Tween.EASE_IN)
+	tw.tween_callback(velo.queue_free)
+	main.player.cleaver.equip(main.player.weapon)
+	main.sfx("saca_filo")
 
 # ---------------------------------------------------------------- la camioneta del capataz
 func _build_van() -> void:
@@ -435,6 +500,7 @@ func _end_arrival() -> void:
 		cs.shape = bs
 		van_body.add_child(cs)
 		add_child(van_body)
+		main.rehace_rumbo()
 	main.story.gate_visual.position.x = 15.0 - main.story.gate_p * 5.8
 	var p: Vector3 = main.player.global_position
 	if p.x > 13.5 and p.x < 16.5 and p.z > 28.6 and p.z < 34.4:
@@ -455,9 +521,9 @@ func _gate(x: float) -> float:
 		return 0.0
 	if x < 1.7:
 		return _ss((x - 0.3) / 1.4)
-	if x < 8.4:
+	if x < 8.2:
 		return 1.0
-	return 1.0 - pow(clampf((x - 8.4) / 1.2, 0.0, 1.0), 1.7)
+	return 1.0 - pow(clampf((x - 8.2) / 1.5, 0.0, 1.0), 1.35)
 
 func _path(points: Array, k: float) -> Array:
 	var total: float = 0.0
@@ -484,13 +550,12 @@ func _boss_pose() -> Array:
 	if t < 8.2:
 		var p: Array = _path(CUTP1, (t - 5.7) / 2.5)
 		return [p[0], p[1], p[2], true, false, 0.0]
-	if t < 9.6:
-		var x: float = clampf(18.0 - 5.8 * _gate(t) - 0.42, 12.6, 15.1)
-		return [x, 35.35, 0.0, t > 8.4 and x < 15.1, true, 0.0]
-	if t < 10.2:
-		return [15.1, 35.35, PI * _eo((t - 9.6) / 0.6), false, false, 0.0]
+	if t < 9.7:                                   # corre el portón de lado, con las manos en el canto de la hoja
+		return [18.0 - 5.8 * _gate(t) - 0.72, 35.25, 1.36, true, true, 0.0]
+	if t < 10.35:                                 # y mira hacia afuera por entre los barrotes, a un costado del letrero
+		return [17.28, 35.25, lerpf(1.36, -0.42, _eo((t - 9.7) / 0.35)), false, false, 0.0]
 	if t < 13.0:
-		var p2: Array = _path(CUTP2, (t - 10.2) / 2.8)
+		var p2: Array = _path(CUTP2, (t - 10.35) / 2.65)
 		return [p2[0], p2[1], p2[2], true, false, 0.0]
 	var pp: Vector3 = main.player.global_position
 	return [13.3, 28.8, atan2(pp.x - 13.3, pp.z - 28.8), false, false, minf(1.0, (t - 13.0) / 0.6)]
@@ -500,38 +565,30 @@ func _arrival(delta: float) -> void:
 	van.position.z = vz
 	for w in van_wheels:
 		w.rotation.x = (44.0 - vz) / 0.42
-	if once("beep", 0.2):
-		snd(1800, 0.07, 0.04)
-	if once("beep2", 0.32):
-		snd(1800, 0.07, 0.04)
-	if t > 0.3 and t < 1.7 and t >= fx.get("gate_n", 0.0):
-		fx["gate_n"] = t + 0.18
-		snd(150, 0.12, 0.03)
-	if t > 1.0 and t < 4.2 and t >= fx.get("eng_n", 0.0):
-		fx["eng_n"] = t + 0.15
-		snd(76 if t < 3.4 else 56, 0.22, 0.05)
-	if once("brake", 4.2):
-		snd(1700, 0.35, 0.02)
-	if once("door_o", 4.6):
-		snd(300, 0.12, 0.05)
-	if once("door_c", 6.05):
-		snd(120, 0.2, 0.09)
-	if once("sting", 4.95):
-		snd(52, 1.2, 0.14)
-	if once("sting2", 5.13):
-		snd(39, 1.0, 0.12)
-	if t > 8.4 and t < 9.6 and t >= fx.get("gr_n", 0.0):
-		fx["gr_n"] = t + 0.13
-		snd(randf_range(190, 280), 0.1, 0.03)
-	if once("clang", 9.6):
-		snd(420, 0.5, 0.12)
-		snd(95, 0.4, 0.1)
-	if once("lock", 9.8):
-		snd(1400, 0.15, 0.05)
+	if once("control", 0.1):
+		son("pitido_control")
+	if once("corre", 0.3):
+		son("porton_corre")
+	if once("motor", 0.5):
+		son("furgon")
+	if once("frena", 3.75):
+		son("frena")
+	if once("baja", 4.6):
+		son("puerta_abre")
+	if once("cierra", 6.0):
+		son("puerta_cierra")
+	if once("susto", 4.95):
+		son("tension")
+	if once("empuja", 8.15):
+		son("porton_empuja")
+	if once("tope", 9.7):
+		son("porton_cierra")
+	if once("traba", 10.0):
+		play_sound(main._stream("res://audio/sfx/mini_candado.wav"), -7.0)
 	if once("line", 11.0):
 		main.play3d("res://audio/sfx/bufido.mp3", main.boss.position, 6.0)
-	if once("shing", 13.05):
-		snd(2400, 0.25, 0.04)
+	if once("filo", 13.05):
+		play_sound(main._stream("res://audio/sfx/saca_filo.wav"), -8.0)
 	van_door.rotation.y = 0.0 if t < 4.6 else (-(t - 4.6) / 0.4 * 1.15 if t < 5.0 else (-1.15 if t < 5.7 else (-1.15 + (t - 5.7) / 0.35 * 1.15 if t < 6.05 else 0.0)))
 	_bar(t < 6.3)
 	main.story.gate_visual.position.x = 15.0 - maxf(main.story.gate_p, _gate(t)) * 5.8
@@ -547,7 +604,7 @@ func _arrival(delta: float) -> void:
 		b.rotation.y = lerp_angle(b.rotation.y, float(P[2]) + PI, minf(1.0, delta * 9.0)) if delta > 0.0 else float(P[2]) + PI
 		if P[3] and t >= fx.get("st_n", 0.0):
 			fx["st_n"] = t + 0.42
-			snd(58, 0.09, 0.06)
+			pisa("paso_patio", -4.0, 0.80)
 		if P[4]:                                  # empuja el portón con todo el cuerpo
 			b.model.loop("cerdo_empujar", false)
 		elif P[5] > 0.0:                          # y levanta la cuchilla
@@ -562,11 +619,11 @@ func _arrival(delta: float) -> void:
 		_camera(Vector3(12.3, 1.55, 28.35), Vector3(13.7, 1.5, 30.8), FOV, 0.012)
 	elif t < 8.3:
 		_camera(Vector3(16.35, 3.9, 32.7), Vector3(bx, 1.2, bz), FOV, 0.012)
-	elif t < 10.2:
+	elif t < 10.35:
 		var q2: float = _ss((t - 8.3) / 1.9)
-		_camera(Vector3(15.6 - 0.3 * q2, 1.7, 39.8 - 0.4 * q2), Vector3((bx + 14.6) / 2.0, 1.55, 35.4), FOV, 0.012)
+		_camera(Vector3(15.6 + 0.5 * q2, 1.7, 39.8 - 0.9 * q2), Vector3((bx + 14.6) / 2.0 + 0.55 * q2, 1.55, 35.4), FOV * (1.0 - 0.12 * q2), 0.012)
 	else:
-		var q3: float = _ss((t - 10.2) / 4.2)
+		var q3: float = _ss((t - 10.35) / 4.05)
 		_camera(Vector3(12.35 + 0.35 * q3, 1.55 + 0.25 * q3, 25.3 + 1.75 * q3), Vector3(bx, 1.85 + 0.35 * q3, bz), FOV, 0.012)
 
 # ---------------------------------------------------------------- 2) muerte del capataz
@@ -576,6 +633,7 @@ func _start_death() -> void:
 	boss_angle = atan2(p.x - boss_center.x, p.z - boss_center.z)
 
 func _death() -> void:
+	main.salas.recogibles(false)
 	if once("bolt", 0.0):
 		bolt(0.7)
 	if once("flash", 1.6):
@@ -690,6 +748,15 @@ func _build_road() -> void:
 	var moon := Est.astro(Vector3(-38, -150, 0), Color(0.55, 0.65, 0.9), 0.35, Vector3(15, 0, 60))
 	road.add_child(moon)
 	luna = moon
+	if kind == "revolucion":       # el cielo del amanecer espera detrás del de la noche, que se va borrando (_amanece)
+		alba = MeshInstance3D.new()
+		alba.mesh = (main.map_node.find_child("pb_cielo*", true, false) as MeshInstance3D).mesh
+		var m := Tipos.mezcla(Color(1, 1, 1, 0), load("res://modelos/est/s_alba_c.png"))
+		m.disable_fog = true
+		m.render_priority = -31
+		alba.material_override = m
+		alba.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		road.add_child(alba)
 
 func _person(k: String) -> Rig:
 	var n := Figure.build(k)
@@ -699,6 +766,7 @@ func _person(k: String) -> Rig:
 
 func _start_ending() -> void:
 	de = kind
+	main.salas.recogibles(false)
 	if kind == "fuga" and main.freed == 0:
 		Playa.adelanta()                # después viene la playa
 	_build_road()
@@ -740,7 +808,7 @@ func _escape() -> void:
 	_face(av, sin(t * 1.7) * 0.08)
 	if t > 0.3 and t >= fx.get("st_n", 0.0):
 		fx["st_n"] = t + 0.27
-		snd(62, 0.07, maxf(0.015, 0.07 - maxf(0.0, t - 6.0) * 0.015))
+		pisa("paso_patio", -5.0 - maxf(0.0, t - 6.0) * 3.0)
 	if once("bolt", 4.3):
 		bolt(0.9)
 	if t < 3.2:
@@ -779,35 +847,45 @@ func _revolution() -> void:
 
 func _amanece(k: float) -> void:
 	var env: Environment = main.env
-	env.fog_light_color = noche.fog.lerp(Color(0.55, 0.38, 0.3), k)
-	env.background_color = noche.bg.lerp(Color(0.62, 0.43, 0.34), k)
-	env.ambient_light_color = noche.amb.lerp(Color(0.75, 0.55, 0.42), k)
-	env.ambient_light_energy = 0.5 + 0.6 * k
+	env.fog_light_color = noche.fog.lerp(Color(0.64, 0.47, 0.42), k)
+	env.background_color = noche.bg.lerp(Color(0.80, 0.60, 0.47), k)
+	env.ambient_light_color = noche.amb.lerp(Color(0.66, 0.56, 0.58), k)
+	env.ambient_light_energy = 0.5 + 0.5 * k
+	env.fog_density = 0.018 - 0.005 * k
 	(Est.mat("s_cielo") as StandardMaterial3D).albedo_color.a = 1.0 - k      # la noche se borra
-	luna.light_color = Color(0.55, 0.65, 0.9).lerp(Color(1.0, 0.72, 0.5), k)
-	luna.light_energy = 0.35 + 0.8 * k
+	if is_instance_valid(alba):
+		(alba.material_override as StandardMaterial3D).albedo_color.a = _ss(k * 2.2)
+	luna.light_color = Color(0.55, 0.65, 0.9).lerp(Color(1.0, 0.74, 0.50), k)
+	luna.light_energy = 0.35 + 1.15 * k
+	luna.position = Est.astro_en(Vector3(-38, -150, 0).lerp(SOL, k), Vector3(15, 0, 60))
 
 func _butcher() -> void:
 	var z: float = 37.4 if t < 4.3 else (37.4 - (t - 4.3) * 1.25 if t < 7.6 else 37.4 - 3.3 * 1.25)
 	var ry: float = 0.0
+	var x: float = 15.0
 	if t >= 3.4 and t < 4.3:
 		ry = PI * _ss((t - 3.4) / 0.9)
-	elif t >= 4.3 and t < 7.6:
-		ry = PI
+	elif t >= 4.3 and t < 7.6:               # vuelve a entrar y se corre hacia los barrotes, para que el letrero del portón no lo tape
+		var u: float = clampf((t - 4.6) / 2.6, 0.0, 1.0)
+		x = lerpf(15.0, BARROTES, _ss(u))
+		ry = atan2((BARROTES - 15.0) * 6.0 * u * (1.0 - u) / 2.6, -1.25)
 	elif t >= 7.6:
-		ry = PI * (1.0 - _ss((t - 7.6) / 1.0))
-	av.position.x = 15.0
+		ry = PI * (1.0 - _ss((t - 7.7) / 1.1))
+		x = BARROTES
+		z = main.story.gate_visual.global_position.z - 0.55
+	av.position.x = x
 	av.position.z = z
 	_face(av, ry)
 	var open: float = 1.0 if t < 5.8 else (1.0 - _ss((t - 5.8) / 1.3) if t < 7.1 else 0.0)
 	main.story.gate_visual.position.x = 15.0 - 5.8 * open
 	if once("bolt", 1.2):
 		bolt(0.8)
-	if once("clang", 7.1):
-		snd(420, 0.5, 0.12)
-		snd(95, 0.4, 0.1)
-	if once("hum", 8.2):
-		snd(55, 2.4, 0.08)
+	if once("corre", 5.75):
+		son("porton_empuja")
+	if once("tope", 7.1):
+		son("porton_cierra")
+	if once("corte", 8.2):
+		son("apagon")
 	# las luces se apagan
 	var k: float = _ss((t - 8.2) / 1.8)
 	main.env.ambient_light_energy = 0.5 * (1.0 - k)
@@ -823,8 +901,8 @@ func _butcher() -> void:
 		var b: float = _ss((t - 3.4) / 4.2)
 		_camera(Vector3(14.0 + 0.4 * b, 1.4 + 0.1 * b, 41.0 - 1.4 * b), Vector3(15, 1.3, z), FOV * 0.9)
 	else:
-		var c: float = _ss((t - 7.6) / 3.6)
-		_camera(Vector3(15.35, 1.55, 36.9 - 0.15 * c), Vector3(15, 1.5, z), FOV * (0.85 - 0.15 * c), 0.004)
+		var c: float = _ss((t - 7.6) / 3.6)      # del otro lado de los barrotes
+		_camera(Vector3(x + 0.34 - 0.20 * c, 1.62, z + 1.66 - 0.30 * c), Vector3(x - 0.10, 1.66, z), FOV * (0.74 - 0.16 * c), 0.004)
 	sub_lbl.text = "Javier Simpape podía irse." if t > 0.6 and t < 3.3 else ("Pero alguien tenía que quedarse a cargo de la carnicería." if t > 3.8 and t < 7.4 else ("La fábrica tiene un nuevo dueño." if t > 8.1 and t < 10.6 else ""))
 	fade_rect.color.a = clampf((t - 10.2) / 0.9, 0.0, 1.0)
 
@@ -890,7 +968,7 @@ func _credits_road() -> void:
 	_face(av, sin(t * 0.5) * 0.05)
 	if t >= fx.get("st_n", 0.0):
 		fx["st_n"] = t + 0.62
-		snd(62, 0.07, 0.035)
+		pisa("paso_patio", -12.0)
 	if once("bolt", 13.0) or once("bolt2", 31.0):
 		bolt(0.5)
 	var k: float = _ss(t / 46.0)
@@ -910,23 +988,23 @@ func _credits_dawn() -> void:
 
 # el nuevo capataz recorre su pasillo; las lámparas se apagan a su paso
 func _credits_corridor() -> void:
-	var x: float = minf(3.6 + maxf(0.0, t - 1.0) * 0.52, PASILLO.x - 1.55)
+	var x: float = minf(3.6 + maxf(0.0, t - 1.0) * 0.52, PASILLO.x - 1.95)
 	av.position = Vector3(x, 0, PASILLO.y)
 	_face(av, PI / 2.0)
-	if x < PASILLO.x - 1.56 and t >= fx.get("st_n", 0.0):
+	if x < PASILLO.x - 1.96 and t >= fx.get("st_n", 0.0):
 		fx["st_n"] = t + 0.86
-		snd(56, 0.10, 0.05)
+		pisa("paso", -7.0, 0.82)
 	for l in main.lamps:
 		if absf(float(l.z) - PASILLO.y) < 1.6 and float(l.x) < x - 0.6 and not l.has("e0"):
 			l["e0"] = l.e
 			l.e = 0.0
-			snd(1500, 0.05, 0.02)
-			snd(90, 0.25, 0.05)
+			son("lampara_muere")
 	if once("alza", 43.0):
 		av.hold("cerdo_alzar", false)
-		snd(2400, 0.25, 0.04)
+		play_sound(main._stream("res://audio/sfx/saca_filo.wav"), -8.0)
 	var k: float = _ss(t / 43.0)
-	_camera(Vector3(PASILLO.x, 1.5, PASILLO.y), Vector3(PASILLO.x - 5.0, 1.42 + 0.05 * k, PASILLO.y - 1.15 + 0.35 * k), FOV * 0.74, 0.008)
+	var sube: float = _ss((t - 42.5) / 1.1)      # la cámara sigue a la cuchilla hacia arriba
+	_camera(Vector3(PASILLO.x, 1.5 - 0.45 * sube, PASILLO.y), Vector3(PASILLO.x - 5.0, 1.42 + 0.05 * k + 1.30 * sube, PASILLO.y - 1.15 + 0.35 * k + 0.45 * sube), FOV * (0.74 + 0.05 * sube), 0.008)
 
 # ---------------------------------------------------------------- 5) la playa
 const BX := 600.0    # la playa se construye lejos del mapa

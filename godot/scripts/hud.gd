@@ -3,19 +3,29 @@ extends CanvasLayer
 ## Las piezas (tubo de sangre, brújula, mira, placas) están en ui.gd; aquí se arma la pantalla y se ponen los datos.
 
 const MapaScript = preload("res://scripts/minimap.gd")
-const TECLAS := [[["W", "A", "S", "D"], "Moverte"], [["E"], "Usar, leer y tomar"], [["Shift"], "Correr"], [["F"], "Comer"], [["C"], "Agacharte"], [["T"], "Soltar objeto"],
-	[["Espacio"], "Saltar"], [["Q"], "Linterna"], [["Clic"], "Atacar"], [["O"], "Misiones"], [["Clic der."], "Bloquear (o R)"], [["1", "6"], "Elegir arma"], [["L"], "Logros"]]
-const TECLAS_ENDLESS := [[["B"], "Tienda en el descanso"], [["7"], "O la rueda: otra arma"]]
-const BOTONES := [[["PALANCA_I"], "Caminar. Púlsala y corres"], [["PALANCA_D"], "Mirar"], [["RT"], "Atacar"], [["LT"], "Bloquear. Justo a tiempo, parry"],
-	[["A"], "Saltar"], [["B"], "Agacharte y levantarte"], [["LB", "RB"], "Cambiar de arma"], [["R3"], "Linterna"], [["START"], "Pausa"]]
-const BOTONES_HISTORIA := [[["X"], "Usar, leer y tomar"], [["Y"], "Comer, o la próxima arma"], [["ABAJO"], "Soltar objeto"], [["VIEW"], "Misiones"]]
-const BOTONES_ENDLESS := [[["X"], "Tienda en el descanso"], [["Y"], "Próxima arma"]]
-const TOQUES := [["persona", "Joystick: moverte. A fondo, corres"], ["ojo", "Arrastra a la derecha para mirar"],
-	["espada", "ATACAR: sin soltarlo también apuntas"], ["escudo", "BLOQUEAR: mantenlo. Justo en el golpe, parry"],
-	["salto", "SALTAR: toca y saltas, mantén y te agachas"], ["cambiar", "ARMA: toca para otra, mantén para elegir"]]
-const TOQUES_HISTORIA := [["mano", "Sale junto a algo para leer, tomar o abrir"], ["comer", "Mantén ese mismo botón para comer"],
-	["lista", "MISIONES: toca el título para verlas"], ["soltar", "Mantén el dibujo de una cosa para soltarla"]]
-const TOQUES_ENDLESS := [["carrito", "TIENDA: sale entre oleadas"]]
+# Lo que se lee en la pausa. Las teclas y los botones con @ son los que tenga puestos el jugador (controles.gd).
+const TECLAS := [[["@adelante", "@izquierda", "@atras", "@derecha"], "Moverte"], [["@usar"], "Usar, leer y tomar"], [["@correr"], "Correr"], [["@comer"], "Comer"], [["@agachar"], "Agacharte"],
+	[["@soltar"], "Soltar objeto"], [["@saltar"], "Saltar"], [["@linterna"], "Linterna"], [["@atacar"], "Atacar"], [["@misiones"], "Misiones"], [["@bloquear"], "Bloquear"],
+	[["@arma1", "@arma6"], "Elegir arma"], [["L"], "Logros"]]
+const TECLAS_ENDLESS := [[["@tienda"], "Tienda en el descanso"], [["@arma_sig"], "Otra arma"]]
+const BOTONES := [[["@camina"], "Caminar"], [["@mira"], "Mirar"], [["@atacar"], "Atacar"], [["@bloquear"], "Bloquear. Justo a tiempo, parry"],
+	[["@saltar"], "Saltar"], [["@agachar"], "Agacharte y levantarte"], [["@arma_ant", "@arma_sig"], "Cambiar de arma"], [["@linterna"], "Linterna"], [["START"], "Pausa"]]
+const BOTONES_HISTORIA := [[["@usar"], "Usar, leer y tomar"], [["@comer"], "Comer, o la próxima arma"], [["@soltar"], "Soltar objeto"], [["@misiones"], "Misiones"]]
+const BOTONES_ENDLESS := [[["@tienda"], "Tienda en el descanso"], [["@comer"], "Próxima arma"]]
+const TOQUES := {
+	"comodo": [["persona", "Joystick: moverte. A fondo, corres"], ["ojo", "Arrastra a la derecha para mirar"],
+		["espada", "ATACAR: sin soltarlo también apuntas"], ["escudo", "BLOQUEAR: mantenlo. Justo en el golpe, parry"],
+		["salto", "SALTAR: toca y saltas, mantén y te agachas"], ["cambiar", "ARMA: toca para otra, mantén para elegir"]],
+	"clasico": [["persona", "Joystick: moverte. A fondo, corres"], ["ojo", "Arrastra a la derecha para mirar"],
+		["espada", "ATACAR: sin soltarlo también apuntas"], ["escudo", "BLOQUEAR: mantenlo. Justo en el golpe, parry"],
+		["agachar", "AGACHAR: te escondes, y otra vez te paras"], ["cambiar", "ARMA: toca para otra, mantén para elegir"],
+		["bota", "CORRER: corres sin llevar el joystick a fondo"], ["linterna", "LUZ: prende y apaga la linterna"]]}
+const TOQUES_HISTORIA := {
+	"comodo": [["mano", "Sale junto a algo para leer, tomar o abrir"], ["comer", "Mantén ese mismo botón para comer"],
+		["lista", "MISIONES: toca el título para verlas"], ["soltar", "Mantén el dibujo de una cosa para soltarla"]],
+	"clasico": [["mano", "USAR: junto a algo, para leer, tomar o abrir"], ["comer", "COMER: junto a la comida"],
+		["lista", "MISIONES: toca el título para verlas"], ["soltar", "SOLTAR: deja en el piso lo que llevas"]]}
+const TOQUES_ENDLESS := {"comodo": [["carrito", "TIENDA: sale entre oleadas"]], "clasico": [["carrito", "TIENDA: se enciende entre oleadas"]]}
 const MANUSCRITAS := ["Diario", "Rayado", "Cuaderno", "Post-it", "Nota", "mensaje", "Papel", "Plan", "Día", "hoja", "Cinta"]
 const CON_SANGRE := ["última noche", "Nota quemada", "Último mensaje", "Rayado", "Día 30", "Plan de fuga", "Cuaderno"]
 
@@ -55,6 +65,7 @@ var mis_f: String = "-"
 var brujula: Ui.Brujula
 var mira: Ui.Mira
 var flechas: Array = []
+var leccion: Leccion
 var tip_lbl: Label              # texto crudo del aviso de "usar"; se dibuja en `avisos`
 var avisos: VBoxContainer
 var tip_crudo: String = "-"
@@ -74,6 +85,7 @@ var toast_t: float = 0.0
 var toast_y: float = 122.0
 var zona_tw: Tween
 var note_panel: PanelContainer
+var retrato: Retrato            # el que la escribió, asomado detrás
 var note_title: Label
 var note_text: Label
 var note_hint: Control
@@ -131,6 +143,9 @@ func build(m: Node) -> void:
 	_arma_zona()
 	_arma_mapa()
 	_arma_textos()
+	leccion = Leccion.new()
+	juego.add_child(leccion)
+	leccion.setup(m)
 	_arma_nota()
 	_arma_pausa()
 	_arma_final()
@@ -241,6 +256,8 @@ func _arma_nota() -> void:
 	velo.color = Color(0.02, 0.01, 0.01, 0.55)
 	_capa(velo, root)
 	velo.visible = false
+	retrato = Retrato.new()
+	_capa(retrato, root)
 	note_panel = Ui.panel(root, Ui.caja("papel", Vector2(70, 70), Vector2(62, 46)))
 	note_panel.custom_minimum_size = Vector2(660, 300)
 	_pon(note_panel, Control.PRESET_CENTER, -330, -170, 660, 340)
@@ -266,10 +283,11 @@ func _arma_nota() -> void:
 	note_text.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	var pie: HBoxContainer = Ui.fila(vb, 8)
 	note_hint = pie
-	Ui.tecla(pie, "E", 32)
+	Ui.tecla(pie, "@usar", 32, "X")
 	var c: Label = Ui.texto(pie, "Cerrar", 16, Color(0.36, 0.24, 0.16), "fuerte")
 	c.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
 	note_panel.visible = false
+	retrato.setup(main, _capa(Control.new(), root))
 
 func _arma_pausa() -> void:
 	pause_panel = ColorRect.new()
@@ -306,20 +324,21 @@ func _llena_pausa() -> void:
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	pause_teclas.add_child(g)
 	if con_dedos():
-		for q in TOQUES + (TOQUES_ENDLESS if main.endless.on else TOQUES_HISTORIA):
+		var d: String = Ajustes.v.diseno
+		var chico: bool = d == "clasico"                 # son más: van más juntos
+		if chico:
+			g.add_theme_constant_override("v_separation", 3)
+		for q in TOQUES[d] + (TOQUES_ENDLESS if main.endless.on else TOQUES_HISTORIA)[d]:
 			var f: HBoxContainer = Ui.fila(g, 12)
-			Ui.ver_icono(f, q[0], 34)
-			Ui.texto(f, q[1], 17)
+			Ui.ver_icono(f, q[0], 30 if chico else 34)
+			Ui.texto(f, main.touch.al_lado(q[1]), 16 if chico else 17)
 	else:
-		var l: Array = TECLAS + (TECLAS_ENDLESS if main.endless.on else [])
-		if Mando.activo:
-			l = BOTONES + (BOTONES_ENDLESS if main.endless.on else BOTONES_HISTORIA)
-		for q in l:
+		for q in _ayuda():
 			var f: HBoxContainer = Ui.fila(g, 10)
 			var caja: HBoxContainer = Ui.fila(f, 2 if not Mando.activo else 6, BoxContainer.ALIGNMENT_END)
 			caja.custom_minimum_size = Vector2(142 if not Mando.activo else 92, 0)
 			for i in range(q[0].size()):
-				if q[0].size() == 2 and i == 1 and not Mando.activo:
+				if q[0][i] == "@arma6":
 					Ui.texto(caja, "a", 15, Ui.APAGADO)
 				Ui.tecla(caja, "" if Mando.activo else q[0][i], 34, q[0][i] if Mando.activo else "")
 			var t: Label = Ui.texto(f, q[1], 17)
@@ -339,6 +358,24 @@ func _llena_pausa() -> void:
 			main.endless.give_up())
 	else:
 		_boton(pause_botones, "Menú principal", "casa", func(): main.menus.al_menu())
+
+## La lista de la pausa con teclado o con mando, según lo que haya elegido el jugador.
+func _ayuda() -> Array:
+	if Mando.activo:
+		var l: Array = BOTONES.duplicate(true)
+		if Controles.corre_con_palanca():
+			l[0][1] = "Caminar. Púlsala y corres"
+		else:
+			l.insert(2, [["@correr"], "Correr"])
+		return l + (BOTONES_ENDLESS if main.endless.on else BOTONES_HISTORIA)
+	var t: Array = TECLAS.duplicate(true)
+	for q in t:
+		if q[0][0] == "@bloquear" and Controles.teclas.bloquear[1] != 0:
+			q[1] = "Bloquear (o %s)" % Controles.tapa(Controles.teclas.bloquear[1])
+		elif q[0][0] == "@arma1" and not Controles.numeros():          # ya no van en fila: se enseña la que pasa a la siguiente
+			q[0] = ["@arma_sig"]
+			q[1] = "Cambiar de arma"
+	return t + (TECLAS_ENDLESS if main.endless.on else [])
 
 # contador de cuadros por segundo (Ajustes)
 func _arma_fps() -> void:
@@ -412,7 +449,7 @@ func say(t: String, secs: float = 3.5) -> void:
 	msg_t = secs
 	var tope: float = minf(msg_ancho, maxf(320.0, juego.size.x - 672.0))      # sin meterse debajo de la ficha del arma
 	if touch:
-		tope = minf(msg_ancho, maxf(220.0, juego.size.x - 566.0 - 96.0))
+		tope = minf(msg_ancho, maxf(220.0, juego.size.x - msg_pila.offset_left + msg_pila.offset_right - 118.0))
 	var w: float = Ui.letra("texto").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, msg_lbl.get_theme_font_size("font_size")).x + 6.0
 	msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if w > tope else TextServer.AUTOWRAP_OFF
 	msg_lbl.custom_minimum_size = Vector2(minf(w, tope), 0)
@@ -427,12 +464,14 @@ func con_dedos() -> bool:
 
 ## El mismo texto, nombrando las teclas o los botones de lo que se está usando.
 func con_que(t: String) -> String:
-	return _dedos(t) if con_dedos() else (Mando.traduce(t) if Mando.activo else t)
+	return _dedos(t) if con_dedos() else Controles.traduce(t)
 
-## Se pasó del teclado al mando o al revés: lo que nombra teclas se vuelve a armar.
+## Se pasó del teclado al mando o al revés, o se cambió con qué se hace algo: lo que nombra teclas se vuelve a armar.
 func cambia_control() -> void:
 	tip_visto = "-"
+	cinto.firma = ""
 	cinto.queue_redraw()
+	leccion.cambia_control()
 	if touch:
 		note_hint.visible = Mando.activo
 	if paused_menu:
@@ -446,6 +485,8 @@ func letra() -> void:
 
 # las teclas de los avisos pasan a ser los nombres de los botones
 func _dedos(t: String) -> String:
+	if Ajustes.v.diseno == "clasico":
+		return t.replace("[E] ", "USAR: ").replace("[F] Comer", "COMER:").replace(" (B)", "").replace("(T para soltarla)", "(SOLTAR para dejarla)")
 	if t.contains("[E] "):
 		t = t.replace("[F] Comer", "Mantén USAR: comer")
 	return t.replace("[E] ", "USAR: ").replace("[F] ", "USAR: ").replace(" (B)", "").replace("(T para soltarla)", "(Mantén su dibujo para soltarla)")
@@ -500,7 +541,8 @@ func hurt_flash(a: float) -> void:
 func acierto(mato: bool = false) -> void:
 	mira.acierto(mato)
 
-func show_note(title: String, text: String) -> void:
+## autor: quién la escribió (Autores.TODOS), para su caricatura. voz: el nombre de su archivo de voz, si tiene.
+func show_note(title: String, text: String, autor: String = "", voz: String = "") -> void:
 	var a_mano: bool = MANUSCRITAS.any(func(k): return title.contains(k))
 	note_title.text = title
 	note_title.add_theme_font_override("font", Ui.letra("mano" if a_mano else "titulo"))
@@ -520,6 +562,7 @@ func show_note(title: String, text: String) -> void:
 	velo.visible = true
 	note_panel.modulate.a = 0.0
 	create_tween().tween_property(note_panel, "modulate:a", 1.0, 0.16)
+	retrato.muestra(autor, voz, text.length())
 	note_open = true
 	main.pausa(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -527,6 +570,7 @@ func show_note(title: String, text: String) -> void:
 func close_note() -> void:
 	note_panel.visible = false
 	velo.visible = false
+	retrato.esconde()
 	note_open = false
 	main.pausa(false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -563,26 +607,29 @@ func show_over(win: bool, ending: String = "") -> void:
 
 # ---------------------------------------------------------------- teclas
 func _unhandled_input(ev: InputEvent) -> void:
-	if ev is InputEventKey and ev.pressed and not ev.echo:
-		var k: int = ev.physical_keycode
-		if note_open and (k == KEY_E or k == KEY_ESCAPE or k == KEY_SPACE):
-			close_note()
-			get_viewport().set_input_as_handled()
-		elif k == KEY_K and paused_menu and main.endless.on and main.coop == null:
-			toggle_pause()
-			main.endless.give_up()
-		elif main.menus.is_open() or main.minigame.active or main.gallery.scare.active or (main.cine.active and k != KEY_ESCAPE):
-			return
-		elif k == KEY_ESCAPE and not over.visible and (not main.player.dead or main.coop != null) and not main.won:
-			toggle_pause()
-		elif k == KEY_L and paused_menu:
-			main.menus.achievements()
-		elif k == KEY_O:
-			mis_folded = not mis_folded
-		elif k == KEY_R and over.visible and not main.endless.on and main.manda():
-			(over_botones.get_child(0) as Button).pressed.emit()
-	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and paused_menu and not touch:
+	if not Controles.baja(ev):
+		return
+	var k: int = ev.physical_keycode if ev is InputEventKey else 0
+	var a: String = Controles.cual(ev)
+	if note_open and (a == "usar" or k == KEY_ESCAPE or k == KEY_SPACE):
+		close_note()
+		get_viewport().set_input_as_handled()
+	elif k == KEY_K and paused_menu and main.endless.on and main.coop == null:
 		toggle_pause()
+		main.endless.give_up()
+	elif main.menus.is_open() or main.minigame.active or main.gallery.scare.active or (main.cine.active and k != KEY_ESCAPE):
+		return
+	elif k == KEY_ESCAPE and not over.visible and (not main.player.dead or main.coop != null) and not main.won:
+		toggle_pause()
+	elif k == KEY_L and paused_menu:
+		main.menus.achievements()
+	elif k == KEY_R and over.visible and not main.endless.on and main.manda():
+		(over_botones.get_child(0) as Button).pressed.emit()
+	elif paused_menu:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not touch:
+			toggle_pause()
+	elif a == "misiones":
+		mis_folded = not mis_folded
 
 func toggle_pause() -> void:
 	paused_menu = not paused_menu
@@ -614,6 +661,7 @@ func _process(delta: float) -> void:
 		if fps_lbl.visible:
 			fps_lbl.text = "%d FPS" % Engine.get_frames_per_second()
 	_avisos()
+	leccion.avanza(delta)
 	_toasts(delta)
 	if msg_t > 0.0:
 		msg_t -= delta
@@ -696,7 +744,7 @@ func _llena_misiones() -> void:
 		v.draw.connect(func(): v.draw_polyline(PackedVector2Array([Vector2(3, 12.0 - y), Vector2(10, 12.0 + y), Vector2(17, 12.0 - y)]), Ui.ORO, 3.0, true))
 		h.add_child(v)
 	else:
-		Ui.tecla(h, "O", 25)
+		Ui.tecla(h, "@misiones", 25)
 	if mis_folded:
 		return
 	if datos.is_empty():
@@ -757,10 +805,10 @@ func _avisos() -> void:
 		var come: bool = l.begins_with("[F] ")
 		if con_dedos():
 			Ui.ver_icono(h, "comer" if come else "mano", 28)
-			if come and tip_crudo.contains("[E] "):
+			if come and tip_crudo.contains("[E] ") and Ajustes.v.diseno == "comodo":
 				l = "[F] Mantén: comer" + l.substr(9)
 		else:
-			Ui.tecla(h, "F" if come else "E", 34)
+			Ui.tecla(h, "@comer" if come else "@usar", 34)
 		Ui.texto(h, l.substr(4), 19, Ui.HUESO, "fuerte")
 
 # flechas hacia los enemigos que te persiguen y no tienes enfrente
@@ -855,7 +903,7 @@ class Cinto extends Control:
 				para = int(round(p.block_of(p.weapon) * 100.0))
 				casas.clear()
 				for i in range(p.SLOTS.size()):
-					casas.append([p.SLOTS[i], str(i + 1), p.owned.has(p.SLOTS[i])])
+					casas.append([p.SLOTS[i], Controles.letra("arma%d" % (i + 1)), p.owned.has(p.SLOTS[i])])
 				for k in p.ARMAS:
 					if p.owned.has(k) and not p.SLOTS.has(k):
 						casas.append([k, "", true])
@@ -890,7 +938,7 @@ class Cinto extends Control:
 			return
 		var f1: Font = Ui.letra("titulo")
 		var f2: Font = Ui.letra("fuerte")
-		# armas: la fila de abajo son las teclas 1 a 6; las de la armería van encima
+		# armas: en la fila de abajo van las que tienen tecla propia; las de la armería, encima
 		var a: float = lerpf(1.0, 0.55, clampf((quieto - 3.0) / 1.0, 0.0, 1.0))
 		var filas: int = int(ceil(casas.size() / 6.0))
 		for i in range(casas.size()):
@@ -898,8 +946,9 @@ class Cinto extends Control:
 			var q := Vector2(PASO * (i % 6), ALTO - CASA.y - 50.0 * int(i / 6.0))
 			_casa(q, c[0], 1.0 if c[0] == arma else a, c[0] == arma, not c[2])
 			if c[1] != "" and not Mando.activo:
-				draw_string_outline(f2, q + Vector2(5, 15), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.8 * a))
-				draw_string(f2, q + Vector2(5, 15), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Ui.ORO if c[0] == arma else Ui.HUESO, 1.0 if c[2] else 0.45))
+				var lado: int = 13 if c[1].length() < 4 else 10
+				draw_string_outline(f2, q + Vector2(5, 2 + lado * 0.95), c[1], HORIZONTAL_ALIGNMENT_LEFT, CASA.x - 8.0, lado, 4, Color(0, 0, 0, 0.8 * a))
+				draw_string(f2, q + Vector2(5, 2 + lado * 0.95), c[1], HORIZONTAL_ALIGNMENT_LEFT, CASA.x - 8.0, lado, Color(Ui.ORO if c[0] == arma else Ui.HUESO, 1.0 if c[2] else 0.45))
 		# el arma en la mano
 		var y: float = ALTO - 50.0 * filas - 84.0
 		draw_style_box(placa, Rect2(0, y, ANCHO, 78))
@@ -921,5 +970,5 @@ class Cinto extends Control:
 		for i in range(cosas.size()):
 			_casa(Vector2(ANCHO - CASA.x - PASO * (cosas.size() - 1 - i), y - 54.0), cosas[i][0], 1.0, false)
 		if not cosas.is_empty():
-			var x: float = ANCHO - PASO * cosas.size() - 26.0
-			Ui.pinta_tecla(self, "T", Vector2(x + 8.0, y - 31.0), 26.0)
+			var ancho: float = Ui.ancho_tecla("@soltar", 26.0)
+			Ui.pinta_tecla(self, "@soltar", Vector2(ANCHO - PASO * cosas.size() - 5.0 - ancho / 2.0, y - 31.0), 26.0)

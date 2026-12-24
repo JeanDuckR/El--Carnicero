@@ -7,7 +7,7 @@ extends CanvasLayer
 ##    Las dos listas se arman con herramientas/preparar_carga.py.
 ## Al final arma main.tscn y se desvanece sobre la portada. Para probarla:  -- --carga=<carpeta para las fotos>  [--tactil]
 
-const PRUEBAS := ["--selftest", "--movil", "--mando", "--endless", "--ritmo", "--jefes", "--coop=", "--pantallas=", "--animaciones=", "--vistas="]      # van directo al juego
+const PRUEBAS := ["--selftest", "--movil", "--mando", "--controles", "--endless", "--ritmo", "--jefes", "--coop=", "--pantallas=", "--animaciones=", "--vistas="]      # van directo al juego
 const A_LA_VEZ := 32            # archivos que se leen al mismo tiempo
 const SITIOS := ["", "o", "f", "of", "s"]      # luces que recibe cada muestra: ninguna, lámpara, linterna, las dos, foco con sombra
 const CONSEJOS := [
@@ -18,13 +18,18 @@ const CONSEJOS := [
 	"Con una palanca se arrancan tablas y se fuerzan cerraduras.",
 	"Si el agua echa chispas, no la pises.",
 	"No mires fijo los cuadros de la gerencia.",
+	"Un disparo se oye en las salas de al lado. La cuchilla, no.",
+	"Si doblas dos esquinas y te agachas, te pierden el rastro.",
+	"El golpe a quien no te vio llegar hace el doble de daño.",
 	"Cada prisionero que liberas cuenta. Alguien lo va a recordar.",
 	"En el Endless, la tienda y la armería abren en el descanso entre oleadas.",
 	"El capataz tiene lo que hace falta para salir por el portón.",
 ]
-const CONSEJOS_PC := ["Con Q prendes y apagas la linterna.", "Mantén Shift para correr.", "Cambia de arma con los números o con la rueda del ratón."]
-const CONSEJOS_MANDO := ["Pulsa la palanca izquierda para correr.", "Con la cruceta hacia arriba prendes y apagas la linterna.", "En el centro la palanca derecha es más suave: úsala para apuntar."]
-const CONSEJOS_CELULAR := ["Lleva el joystick a fondo para correr.", "Deja el dedo en el botón de atacar y arrástralo para apuntar."]
+# los que llevan @ nombran la tecla o el botón que tenga puesto el jugador (controles.gd)
+const CONSEJOS_PC := ["Con @linterna prendes y apagas la linterna.", "Con @correr corres mientras caminas.", "Con @arma_sig sacas la próxima arma.", "Puedes cambiar todas las teclas en Ajustes, Controles."]
+const CONSEJOS_MANDO := ["Con @correr corres mientras caminas.", "Con @linterna prendes y apagas la linterna.", "En el centro la palanca de mirar es más suave: úsala para apuntar.", "Puedes cambiar los botones del mando en Ajustes, Controles."]
+const CONSEJOS_CELULAR := ["Lleva el joystick a fondo para correr.", "Deja el dedo en el botón de atacar y arrástralo para apuntar.", "Puedes mover y agrandar cada botón en Ajustes, Controles.",
+	"Hay dos diseños de botones: uno con pocos y otro con todos. Se eligen en Ajustes, Controles."]
 
 static var _tipos: Array = []           # materiales ya preparados: mientras alguien los tenga, la tarjeta no los olvida
 
@@ -60,11 +65,15 @@ func _ready() -> void:
 		if a.begins_with("--carga="):
 			fotos = a.substr(8)
 	Ajustes.prepara(en_prueba())
+	Patata.prepara()
 	if not solo_tapa and fotos == "" and en_prueba():
 		get_tree().change_scene_to_file.call_deferred("res://main.tscn")
 		return
 	celular = OS.has_feature("mobile") or args.has("--tactil")
-	_consejos = CONSEJOS + (CONSEJOS_MANDO if Mando.hay() else (CONSEJOS_CELULAR if celular else CONSEJOS_PC))
+	var mando: bool = Mando.hay()
+	if mando and not Mando.activo and not Input.get_connected_joypads().is_empty():
+		Mando.estilo = Mando.estilo_de(Input.get_joy_name(Input.get_connected_joypads()[0]))
+	_consejos = CONSEJOS + (CONSEJOS_MANDO if mando else (CONSEJOS_CELULAR if celular else CONSEJOS_PC)).map(func(c): return Controles.nombra(c, mando)).filter(func(c): return not c.contains("(sin "))
 	_consejos.shuffle()
 	Ui.escala(get_window(), 1.25 if celular else 1.0)
 	Ui.vestir()
@@ -162,6 +171,7 @@ func _carga() -> void:
 	var t_archivos: int = 0
 	var t_tipos: int = 0
 	var siguiente: float = 1.0
+	var a_la_vez: int = 6 if Patata.activo else A_LA_VEZ
 	while true:
 		for i in range(leyendo.size() - 1, -1, -1):
 			var e: int = ResourceLoader.load_threaded_get_status(leyendo[i])
@@ -172,7 +182,7 @@ func _carga() -> void:
 			leyendo.remove_at(i)
 			leidos += 1
 		# los modelos usan las texturas: van después
-		while leyendo.size() < A_LA_VEZ and not (texturas.is_empty() and modelos.is_empty()):
+		while leyendo.size() < a_la_vez and not (texturas.is_empty() and modelos.is_empty()):
 			if texturas.is_empty() and leyendo.any(func(q): return not String(q).ends_with(".glb") and not String(q).ends_with(".tscn")):
 				break
 			var p: String = texturas.pop_front() if not texturas.is_empty() else modelos.pop_front()

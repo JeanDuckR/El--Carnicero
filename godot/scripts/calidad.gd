@@ -5,7 +5,7 @@ extends Node
 
 const META := 14.5            # ms de tarjeta gráfica que caben cómodos en 60 cuadros por segundo
 ## Lo que cambia con cada calidad de Ajustes: [resolución respecto de la del equipo, suavizado de bordes, lámparas de más]
-const NIVELES := {"auto": [1.0, Viewport.MSAA_2X, 0], "baja": [0.62, Viewport.MSAA_DISABLED, -2], "media": [0.84, Viewport.MSAA_2X, 0], "alta": [1.35, Viewport.MSAA_4X, 2]}
+const NIVELES := {"auto": [1.0, Viewport.MSAA_2X, 0], "patata": [0.55, Viewport.MSAA_DISABLED, -3], "baja": [0.62, Viewport.MSAA_DISABLED, -2], "media": [0.84, Viewport.MSAA_2X, 0], "alta": [1.35, Viewport.MSAA_4X, 2]}
 var main: Node
 var equipo: float = 1.0       # la resolución que le va bien a este equipo
 var luces: int = 5
@@ -38,6 +38,9 @@ func modo(q: String) -> void:
 	else:
 		vp.msaa_3d = n[1]
 	main.luces_max = maxi(2, luces + n[2])
+	if Patata.activo and not fija:            # se prendió solo: además de las texturas chicas, un poco menos de todo
+		vp.msaa_3d = Viewport.MSAA_DISABLED
+		main.luces_max = maxi(2, luces - 2)
 	espera = 1.5
 
 func _process(delta: float) -> void:

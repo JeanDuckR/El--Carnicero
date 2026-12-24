@@ -5,8 +5,12 @@ Abre "Carne de Corral.exe". No hace falta instalar nada, pero el archivo "Carne 
 La primera vez, Windows puede mostrar "Windows protegió su PC", porque el juego no lleva una firma pagada:
 Más información -> Ejecutar de todas formas.
 
+La primera carga prepara los gráficos y puede tardar más de un minuto. Las siguientes, unos segundos.
+
 Si va lento: Ajustes -> Imagen -> Calidad gráfica -> Baja.
+Pide 8 GB de memoria. Con 4 GB usa solo el modo Patata (texturas chicas): cierra los demás programas. Con 2 GB no alcanza.
 Pantalla completa: F11.
+Las teclas, los botones del ratón y los del mando se cambian en Ajustes -> Controles.
 
 Tiene violencia, sangre, sustos y destellos de luz. Los destellos y el temblor de la cámara se bajan en Ajustes -> Imagen.
 

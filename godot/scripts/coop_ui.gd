@@ -138,7 +138,7 @@ func letra(k: String) -> void:
 	if cod.length() >= 4 or not LETRAS.contains(k):
 		return
 	cod += k
-	main.sfx_ui("key")
+	main.sfx_ui("tecla")
 	_pinta_cod()
 	if cod.length() == 4:
 		Red.uno.pon_aspecto(aspecto())
@@ -151,7 +151,7 @@ func borra() -> void:
 	else:
 		cod = cod.left(-1)
 		_pinta_cod()
-	main.sfx_ui("key")
+	main.sfx_ui("tecla")
 
 func _pinta_cod() -> void:
 	for i in range(4):
@@ -176,7 +176,7 @@ func cifra(k: String) -> void:
 	if dir.length() < 21:
 		dir += k
 		dir_lbl.text = dir
-		main.sfx_ui("key")
+		main.sfx_ui("tecla")
 
 func entra_dir() -> void:
 	_entra_en(dir)

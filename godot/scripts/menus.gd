@@ -6,7 +6,7 @@ const SHOP_MUL := {"facil": 1.0, "normal": 1.2, "dificil": 1.45, "pesadilla": 1.
 const SHOP_MAX := {"vida": 3, "fuerza": 3, "vel": 2}
 const SHOP_ICO := {"am_p": "bala", "am_e": "municion", "vida": "corazon", "fuerza": "fuerza", "vel": "bota", "botiquin": "botiquin"}
 # menús que se abren antes de empezar: atrás se ve el patio de la fábrica
-const CON_VISTA := ["inicio", "dif", "logros", "cuenta", "ajustes", "e24_lobby", "e24_shop", "e24_board", "coop", "coop_cod", "coop_dir", "coop_va", "sala"]
+const CON_VISTA := ["inicio", "dif", "logros", "cuenta", "ajustes", "teclas", "mandos", "acomoda", "e24_lobby", "e24_shop", "e24_board", "coop", "coop_cod", "coop_dir", "coop_va", "sala"]
 const VISTA := {"pos": Vector3(15.7, 0.95, 34.3), "giro": 37.0, "sube": 7.0, "angulo": 62.0}
 
 var main: Node
@@ -22,9 +22,11 @@ var tabs: Array = []            # pestañas del menú abierto: [opciones, la pue
 var cam: Camera3D
 var cam_t: float = 0.0
 var coop := CoopUi.new()        # pantallas del cooperativo
+var elige := ControlesUi.new()  # pantallas para cambiar las teclas y los botones del mando
 
 func _ready() -> void:
 	coop.setup(self)
+	elige.setup(self)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
 
@@ -89,8 +91,9 @@ func _open(k: String, width: float, dim: float = 0.75) -> VBoxContainer:
 	return vb
 
 func close(resume: bool = true) -> void:
-	if kind == "ajustes":
+	if kind in ["ajustes", "teclas", "mandos", "acomoda"]:
 		Ajustes.guarda()
+		elige.cierra()
 	if box != null:
 		box.queue_free()
 		box = null
@@ -134,6 +137,8 @@ func _pestanas(vb: Node, opciones: Array, puesta: String, f: Callable) -> void:
 		b.set_meta("pestana", true)
 		if q[0] == puesta:
 			b.add_theme_stylebox_override("normal", Ui.caja("boton_hundido", Vector2(16, 14), Vector2(16, 6)))
+
+var nota_calidad: Label             # el aviso debajo de la calidad gráfica
 
 func otra_pestana(d: int) -> void:
 	if not tabs.is_empty():
@@ -183,13 +188,14 @@ func _empieza(k: String) -> void:
 	var otra := func():
 		close()
 		main.guardado.borra()
-		main.start_game(k)
+		main.empieza_historia(k)
 	if main.guardado.hay():
 		pregunta("¿EMPEZAR DE NUEVO?", "Se pierde la partida guardada: %s." % main.guardado.resumen(), "Empezar", otra, difficulty)
 	else:
 		otra.call()
 
 func difficulty() -> void:
+	Inicio.adelanta()
 	var vb: VBoxContainer = _portada("dif")
 	var desc := {"facil": "150 de vida · enemigos flojos", "normal": "100 de vida", "dificil": "Enemigos más fuertes y rápidos", "pesadilla": "75 de vida · si caes, empiezas de cero"}
 	var ico := {"facil": "corazon", "normal": "c_cerdo", "dificil": "craneo", "pesadilla": "llama"}
@@ -211,9 +217,15 @@ func ajustes(tab: String = "sonido") -> void:
 		var f: HBoxContainer = Ui.fila(Ui.panel(list, Ui.lisa(Color(0.04, 0.03, 0.028, 0.55), Color(0.30, 0.25, 0.22, 0.45), 1, Vector2(16, 4), 5)), 16)
 		var l: Label = Ui.texto(f, q[1], 18, Ui.HUESO, "fuerte")
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if q[2] == "b":
+			_button(f, q[3], {"teclas": elige.abre.bind(false), "mandos": elige.abre.bind(true), "acomoda": acomoda_botones}[q[0]]).custom_minimum_size.x = 330.0
+			continue
 		var p := Ui.Perilla.new(q, Ajustes.v[q[0]])
 		p.cambio.connect(_ajusta.bind(q[0]))
 		f.add_child(p)
+		if q[0] == "calidad":
+			nota_calidad = _label(list, "", 14, Ui.ORO)
+			_avisa_calidad()
 	if tab == "controles" and main.touch_on and not Mando.hay():
 		_label(list, "También puedes conectar un mando por Bluetooth o por cable: el juego lo reconoce solo.", 14, Ui.APAGADO)
 	var pie: HBoxContainer = Ui.fila(vb, 10, BoxContainer.ALIGNMENT_CENTER)
@@ -224,13 +236,30 @@ func ajustes(tab: String = "sonido") -> void:
 		ajustes(tab)).custom_minimum_size.x = 220.0
 	_button(pie, "Listo", back).custom_minimum_size.x = 220.0
 
+func _avisa_calidad() -> void:
+	nota_calidad.text = Patata.aviso()
+	nota_calidad.visible = nota_calidad.text != ""
+
 func _ajusta(valor: Variant, k: String) -> void:
 	Ajustes.pon(k, valor)
 	main.ajuste_cambio(k)
+	if k == "calidad":
+		_avisa_calidad()
 	if k != "musica" and k != "voces":
-		main.sfx_ui("key")
+		main.sfx_ui("tecla")
 	if k == "vibrar" and valor:
 		Mando.vibra(0.6, 0.6, 0.25)
+
+## En el celular: mover y agrandar los botones de la pantalla.
+func acomoda_botones(diseno: String = "") -> void:
+	if diseno != "":
+		Ajustes.pon("diseno", diseno)
+		main.ajuste_cambio("diseno")
+	var bg: ColorRect = _abre("acomoda", 0.86)
+	bg.color.a = 0.80
+	var a := Acomoda.new()
+	bg.add_child(a)
+	a.setup(main)
 
 ## De la pausa al menú de inicio.
 func al_menu() -> void:
@@ -314,7 +343,7 @@ func _comprado(it: Dictionary) -> void:
 	main.guardado.pronto()
 	var p = main.player
 	var k: String = it.k
-	main.sfx_ui("buy")
+	main.sfx_ui("compra")
 	if main.W.pw.has(k):
 		p.owned[k] = true
 		main.progress.add_weapon(k)
@@ -371,7 +400,7 @@ func pad_key(k: String) -> void:
 		return
 	elif pad_value.length() < 4:
 		pad_value += k
-		main.sfx_ui("key")
+		main.sfx_ui("tecla")
 	pad_lbl.add_theme_color_override("font_color", Color(0.45, 1.0, 0.45))
 	pad_lbl.text = pad_value + "····".substr(pad_value.length())
 	if pad_value.length() == 4:
@@ -412,6 +441,7 @@ func atras() -> void:
 		"sala": coop.sale()
 		"dif": inicio()
 		"logros", "cuenta", "ajustes": back()
+		"teclas", "mandos", "acomoda": ajustes("controles")
 		"pregunta": vuelve_a.call()
 		"e24_lobby": main.endless.ui.menu()
 		"e24_shop": main.endless.ui.lobby()
@@ -634,8 +664,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 				return
 		elif kind in ["coop_cod", "coop_dir"]:
 			coop.tecla(ev)
-		elif kind in ["shop", "wall", "e24_arm"] and (k == KEY_E or (k == KEY_B and main.endless.on)):
+		elif kind in ["shop", "wall", "e24_arm"] and (Controles.cual(ev) == "usar" or (Controles.cual(ev) == "tienda" and main.endless.on)):
 			close()
+			main._e_down = true          # que la tecla todavía apretada no use lo que haya al lado
 		elif kind == "keypad":
 			var u: int = ev.unicode
 			if u >= 48 and u <= 57:

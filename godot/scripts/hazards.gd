@@ -4,9 +4,9 @@ extends Node3D
 ## y las partículas (polvo, chispas, brasas, papeles). Copiado de jefes22.js: se cuenta en pasos de 1/60 s.
 
 var main: Node
+var magia: Magia         # explosiones, fuego y todo lo que se ve de las magias
 var shots: Array = []     # proyectiles
 var fires: Array = []     # charcos de fuego
-var waves: Array = []
 var bits: Array = []      # partículas
 var _guardadas: Array = []      # las que ya se apagaron, para volver a usarlas: crear y borrar nodos en plena pelea cuesta caro
 var beam_owner: Node3D
@@ -14,7 +14,6 @@ var beam_a: Node3D              # a quién drena
 var beam_t: float = 0.0
 var beam_mi: MeshInstance3D
 var _mats: Dictionary = {}
-var _rings: Dictionary = {}
 var _glow_tex: GradientTexture2D
 var _quad: QuadMesh
 var _nubes: Array = []          # el dibujo del humo trae cuatro nubes: una malla para cada una, y otra para su reflejo
@@ -41,6 +40,10 @@ func setup(m: Node) -> void:
 	for i in range(3):
 		_piedras.append(_cascote(i + 1, Vector3(0.058, 0.036, 0.048)))
 		_astillas.append(_cascote(i + 7, Vector3(0.013, 0.010, 0.095)))
+	magia = Magia.new()
+	add_child(magia)
+	magia.setup(m)
+	Est.pieza("nota_armas").free()          # lo que tiran los jefes: si se leyera al tirarlo, el juego se trabaría en plena pelea
 
 # ---------------------------------------------------------------- materiales y mallas
 func _mat(c: Color, add: bool = false, billboard: bool = true, textured: bool = true) -> StandardMaterial3D:
@@ -60,32 +63,6 @@ func glow(c: Color, size: float) -> MeshInstance3D:
 	q.size = Vector2(size, size)
 	mi.mesh = q
 	mi.material_override = _mat(c, true)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-## Anillo plano de radio 1 (inner = 0 es un disco).
-func ring_mesh(inner: float) -> ArrayMesh:
-	if not _rings.has(inner):
-		var v := PackedVector3Array()
-		const N := 40
-		for i in range(N):
-			var a0: float = TAU * i / N
-			var a1: float = TAU * (i + 1) / N
-			var o0 := Vector3(cos(a0), 0, sin(a0))
-			var o1 := Vector3(cos(a1), 0, sin(a1))
-			v.append_array([o0 * inner, o0, o1, o0 * inner, o1, o1 * inner])
-		var arr: Array = []
-		arr.resize(Mesh.ARRAY_MAX)
-		arr[Mesh.ARRAY_VERTEX] = v
-		var am := ArrayMesh.new()
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		_rings[inner] = am
-	return _rings[inner]
-
-func floor_mark(mesh: Mesh, c: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = _mat(c, false, false, false)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -231,7 +208,7 @@ func ember(pos: Vector3) -> void:
 func confetti(pos: Vector3) -> void:
 	for i in range(8):
 		_bit(pos, _rv(1.6, 0.4, 2.4), 5.0, 1.2, 1.0, _mat(Color(0.85, 0.8, 0.69), false, false, false), _paper())
-	main.tone(1400, 0.25, 0.03)
+	main.suena_en("papel", pos)
 
 var _paper_mesh: QuadMesh
 func _paper() -> QuadMesh:
@@ -243,10 +220,7 @@ func _paper() -> QuadMesh:
 # ---------------------------------------------------------------- golpe al suelo
 var _suelto: Array = []        # de qué son los pedazos: piedra, madera
 func wave(pos: Vector3, s: float, c: Color) -> void:
-	var mi := floor_mark(ring_mesh(0.9), Color(c.r, c.g, c.b, 0.75))
-	mi.position = Vector3(pos.x, 0.07, pos.z)
-	add_child(mi)
-	waves.append({"n": mi, "t": 0.0, "s": s})
+	magia.onda(pos, 7.4 * s, c, 0.46)
 	var tablas: bool = pos.x > TABLAS.x and pos.x < TABLAS.y
 	if _suelto.is_empty():
 		_suelto = [Figure.mat(Color(0.30, 0.265, 0.24), 0.95), Figure.mat(Color(0.34, 0.225, 0.135), 0.85)]
@@ -266,57 +240,40 @@ func wave(pos: Vector3, s: float, c: Color) -> void:
 func slam(pos: Vector3) -> void:
 	wave(pos, 1.0, Color(1.0, 0.85, 0.63))
 	puff(Vector3(pos.x, 0.1, pos.z), 14)
-	main.tone(55, 0.6, 0.16)
-	main.sfx_ui("break")
+	main.suena_en("golpe_suelo", pos)
 	var d: float = pos.distance_to(main.player.global_position)
 	if d < 8.0:
 		main.player.shake = 1.0 if d < 4.0 else 0.6
 
 # ---------------------------------------------------------------- proyectiles
-func _solid(mesh: Mesh, pos: Vector3, c: Color, metal: float = 0.0) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	var m := Figure.mat(c, 0.35 if metal > 0.0 else 0.8)
-	m.metallic = metal
-	mi.material_override = m
-	return mi
-
-func _box(s: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = s
-	return b
-
-func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.top_radius = top
-	c.bottom_radius = bottom
-	c.height = h
-	c.radial_segments = 8
-	return c
-
+## c cuchilla de carnicero, m botella incendiaria, i tinta
 func _shot_node(k: String) -> Node3D:
 	var g := Node3D.new()
 	var sp := Node3D.new()
 	sp.name = "giro"
 	g.add_child(sp)
-	if k == "c":
-		sp.add_child(_solid(_box(Vector3(0.035, 0.2, 0.34)), Vector3(0, 0, 0.06), Color(0.77, 0.78, 0.82), 0.2))
-		sp.add_child(_solid(_box(Vector3(0.045, 0.05, 0.16)), Vector3(0, -0.06, -0.19), Color(0.29, 0.16, 0.09)))
-	elif k == "m":
-		sp.add_child(_solid(_cyl(0.05, 0.062, 0.2), Vector3.ZERO, Color(0.23, 0.48, 0.27)))
-		sp.add_child(_solid(_cyl(0.02, 0.03, 0.09), Vector3(0, 0.14, 0), Color(0.23, 0.48, 0.27)))
-		var f := glow(Color(1.0, 0.65, 0.2), 0.34)
-		f.position.y = 0.27
-		sp.add_child(f)
-	else:
-		var s := SphereMesh.new()
-		s.radius = 0.13
-		s.height = 0.26
-		s.radial_segments = 10
-		s.rings = 6
-		sp.add_child(_solid(s, Vector3.ZERO, Color(0.08, 0.02, 0.11)))
-		sp.add_child(glow(Color(0.6, 0.13, 1.0, 0.5), 0.7))
+	if k == "i":
+		var tinta: Material = Tipos.solido(Color(0.030, 0.006, 0.045), 0.08)
+		for q in [[Vector3.ZERO, 0.115, 1.0], [Vector3(0.03, -0.02, -0.17), 0.060, 1.5], [Vector3(-0.05, 0.03, -0.25), 0.038, 1.7], [Vector3(0.01, 0.05, -0.33), 0.022, 2.0]]:
+			var gota := MeshInstance3D.new()
+			gota.mesh = Magia._una("gota_tinta", func():
+				var s := SphereMesh.new()
+				s.radial_segments = 18
+				s.rings = 10
+				return s)
+			gota.material_override = tinta
+			gota.position = q[0]
+			gota.scale = Vector3(q[1], q[1], q[1] * q[2]) * 2.0
+			sp.add_child(gota)
+		sp.add_child(glow(Color(0.45, 0.10, 0.80, 0.34), 0.62))
+		return g
+	var arma: Node3D = Est.trozo("nota_armas", "cuchilla" if k == "c" else "molotov")
+	arma.position = Vector3(0, 0.14 if k == "c" else 0.10, 0)        # gira por la mitad, no por el mango
+	sp.add_child(arma)
+	if k == "m":
+		var f := Revuelta.fuego(0.34)
+		f.position = Vector3(0, 0.02, 0)
+		g.add_child(f)
 	return g
 
 func throw(k: String, who: Node, from: Vector3, to: Vector3) -> void:
@@ -327,16 +284,16 @@ func throw(k: String, who: Node, from: Vector3, to: Vector3) -> void:
 	var p := {"k": k, "dmg": float(who.dmg), "stuck": 0, "g": 0.0, "from": from, "who": who}
 	if k == "c":
 		p.merge({"pos": Vector3(from.x, 1.35, from.z), "v": u * 0.24, "life": 80})
-		main.tone(520, 0.12, 0.05)
+		main.suena_en("lanza", p.pos)
 	elif k == "m":
 		var tf: float = maxf(34.0, minf(72.0, d / 0.18))
 		var grav := 0.011
 		p.merge({"pos": Vector3(from.x, 1.7, from.z), "v": Vector3(dx / tf, (0.5 * grav * tf * tf - 1.7) / tf, dz / tf), "life": int(tf) + 30}, true)
 		p.g = grav
-		main.tone(160, 0.2, 0.05)
+		main.suena_en("lanza", p.pos, 0.0, 0.78)
 	else:
 		p.merge({"pos": Vector3(from.x, 1.2, from.z), "v": u * 0.2, "life": 75})
-		main.tone(110, 0.35, 0.06)
+		main.suena_en("lanza_tinta", p.pos)
 	var n := _shot_node(k)
 	add_child(n)
 	n.position = p.pos
@@ -345,6 +302,7 @@ func throw(k: String, who: Node, from: Vector3, to: Vector3) -> void:
 	shots.append(p)
 
 func _ink(pos: Vector3) -> void:
+	main.suena_en("tinta", pos)
 	for i in range(12):
 		_bit(Vector3(pos.x, 0.4, pos.z), _rv(1.4, 0.5, 2.0), 6.0, randf_range(0.4, 0.8), randf_range(0.1, 0.22), _mat(Color(0.3, 0.04, 0.45, 0.9)))
 	steam(Vector3(pos.x, 0.2, pos.z), 5, Color(0.05, 0.0, 0.07))
@@ -394,7 +352,7 @@ func _tick_shots() -> void:
 			continue
 		if wall and p.k == "c":      # se clava en la pared
 			spark(p.pos, 14, Color(1.0, 0.85, 0.5))
-			main.tone(1900, 0.1, 0.05)
+			main.suena_en("clava", p.pos)
 			p.stuck = 150
 			sp.rotation.x = 0.35
 		elif wall or p.life <= 0:
@@ -404,50 +362,29 @@ func _tick_shots() -> void:
 
 # ---------------------------------------------------------------- fuego del molotov
 func _fire(pos: Vector3, dmg: float) -> void:
-	var f := {"pos": Vector3(pos.x, 0, pos.z), "t": 330, "dmg": dmg, "flames": []}
-	for i in range(10):
-		var a: float = randf() * TAU
-		var r: float = sqrt(randf()) * 1.35
-		var s := glow(Color(1.0, 0.55, 0.12), 1.0)
-		s.position = f.pos + Vector3(cos(a) * r, 0.3, sin(a) * r)
-		add_child(s)
-		f.flames.append({"n": s, "b": randf_range(0.5, 1.1), "ph": randf() * 6.0})
-	fires.append(f)
-	spark(f.pos + Vector3(0, 0.3, 0), 24, Color(1.0, 0.6, 0.15))
-	steam(f.pos + Vector3(0, 0.2, 0), 5, Color(0.1, 0.06, 0.03))
-	main.sfx_ui("break")
-	main.tone(80, 0.4, 0.08)
+	fires.append({"pos": Vector3(pos.x, 0, pos.z), "t": 330, "dmg": dmg})
+	magia.hoguera(pos, 1.5, 5.5)
 
 func _tick_fires() -> void:
 	var pl: CharacterBody3D = main.player
 	for i in range(fires.size() - 1, -1, -1):
 		var f: Dictionary = fires[i]
 		f.t -= 1
-		if randf() < 0.6:
+		if randf() < 0.45:
 			ember(f.pos + Vector3(randf_range(-1.2, 1.2), 0.1, randf_range(-1.2, 1.2)))
-		var fade: float = minf(1.0, f.t / 60.0)
-		for s in f.flames:
-			var q: float = 0.75 + 0.35 * sin(f.t * 0.23 + s.ph) + 0.15 * randf()
-			s.n.scale = Vector3(0.55 * s.b * q * fade + 0.01, 0.95 * s.b * q * fade + 0.01, 1.0)
-			s.n.position.y = 0.4 * s.b * q * fade
 		if f.t % 30 == 0 and not pl.dead and Vector2(pl.global_position.x - f.pos.x, pl.global_position.z - f.pos.z).length() < 1.65:
 			pl.hurt(maxf(3.0, round(f.dmg * 0.28)), f.pos, null, "", false, pl.NADA)
 		if f.t <= 0:
-			for s in f.flames:
-				s.n.queue_free()
 			fires.remove_at(i)
 
 # ---------------------------------------------------------------- rayo que drena la vida
 func beam(who: Node3D, a: Node3D) -> void:
 	if beam_mi == null:
-		beam_mi = MeshInstance3D.new()
-		beam_mi.mesh = _cyl(0.07, 0.025, 1.0)
-		beam_mi.material_override = _mat(Color(1.0, 0.12, 0.06, 0.7), true, false, false)
-		add_child(beam_mi)
+		beam_mi = magia.rayo(Color(1.0, 0.72, 0.60), Color(0.95, 0.03, 0.015))
 	beam_owner = who
 	beam_a = a
 	beam_t = 0.5
-	main.tone(180, 0.45, 0.05)
+	main.suena_en("drena", who.global_position + Vector3(0, 1.2, 0))
 
 func _update_beam(delta: float) -> void:
 	if beam_mi == null:
@@ -461,9 +398,8 @@ func _update_beam(delta: float) -> void:
 	var d: Vector3 = b - a
 	var l: float = maxf(0.1, d.length())
 	var y: Vector3 = d / l
-	var x: Vector3 = y.cross(Vector3.UP).normalized()
 	beam_mi.visible = true
-	beam_mi.global_transform = Transform3D(Basis(x, y * l, x.cross(y)), (a + b) / 2.0)
+	Magia.tiende(beam_mi, a, b, 0.42)
 	if randf() < 0.7:
 		_bit(b + _rv(0.1, -0.1, 0.1), -y * 6.0, 0.0, minf(0.4, l / 6.0), 0.09, _mat(Color(0.6, 0.02, 0.02, 0.95)))
 
@@ -500,22 +436,12 @@ func _process(delta: float) -> void:
 		if b.has("gira"):
 			b.n.rotation += b.gira * delta
 		b.n.scale = Vector3.ONE * b.s * minf(1.0, 2.5 * queda)
-	for i in range(waves.size() - 1, -1, -1):
-		var w: Dictionary = waves[i]
-		w.t += delta
-		var r: float = 0.6 + w.t * 15.0 * w.s
-		w.n.scale = Vector3(r, 1, r)
-		if w.t > 0.42:
-			w.n.queue_free()
-			waves.remove_at(i)
 	_update_beam(delta)
 
 func clear() -> void:
 	for p in shots:
 		p.n.queue_free()
 	shots = []
-	for f in fires:
-		for s in f.flames:
-			s.n.queue_free()
 	fires = []
+	magia.limpia()
 	beam_t = 0.0

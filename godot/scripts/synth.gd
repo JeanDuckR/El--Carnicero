@@ -36,17 +36,6 @@ static func _wav(data: PackedByteArray, loop: bool = false) -> AudioStreamWAV:
 static func _put(d: PackedByteArray, i: int, v: float) -> void:
 	d.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 32000.0))
 
-# snd() del original: diente de sierra que se apaga
-static func saw(f: float, dur: float, vol: float) -> AudioStreamWAV:
-	var n: int = int(RATE * dur)
-	var d := PackedByteArray()
-	d.resize(n * 2)
-	var a: float = minf(0.9, vol * 6.0)
-	for i in range(n):
-		var t: float = float(i) / RATE
-		_put(d, i, (fposmod(t * f, 1.0) * 2.0 - 1.0) * a * pow(0.01, t / dur))
-	return _wav(d)
-
 static func thunder(v: float) -> AudioStreamWAV:
 	var n: int = int(RATE * 3.0)
 	var d := PackedByteArray()

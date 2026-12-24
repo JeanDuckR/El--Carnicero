@@ -24,6 +24,7 @@ var hp: float = 100.0
 var mhp: float = 100.0
 var dead: bool = false              # caído
 var guardia: bool = false
+var crouching: bool = false         # agachado: los enemigos se fijan menos
 var ocupado: bool = false           # tiene algo abierto encima: un menú, una nota, un minijuego
 var escondido: bool = false         # está en un lugar que los demás no ven
 var visto: int = 0
@@ -86,8 +87,7 @@ func es(id: int, q: Dictionary) -> void:
 	nombre = q.n
 	color = Red.COLORES[puesto % Red.COLORES.size()]
 	if _aro == null:
-		_aro = main.hazards.floor_mark(main.hazards.ring_mesh(0.82), Color(color.r, color.g, color.b, 0.55))
-		_aro.scale = Vector3(0.42, 1.0, 0.42)
+		_aro = Magia.marca(Magia.ARO, color, Vector2(0.48, 0.48))
 		_aro.position.y = 0.03
 		add_child(_aro)
 	_viste(q.look)
@@ -196,7 +196,8 @@ func llega(s: Array) -> void:
 	ocupado = f & Coop.OCUPADO != 0
 	escondido = f & Coop.ESCONDIDO != 0
 	_luz.visible = f & Coop.LINTERNA != 0 and f & Coop.CAIDO == 0
-	model.gait = "escritor_acecho" if f & Coop.AGACHADO else ""
+	crouching = f & Coop.AGACHADO != 0
+	model.gait = "escritor_acecho" if crouching else ""
 	model.idle = "escritor_guardia" if f & Coop.AGACHADO else MANOS.get(arma, MANOS.get(arma.left(1), MANOS.cuchilla))[1]
 	empuna(main.player.ARMAS[clampi(int(s[7]), 0, main.player.ARMAS.size() - 1)])
 	hp = float(s[8])

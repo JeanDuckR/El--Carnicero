@@ -156,7 +156,26 @@ func _empezo() -> void:
 		await _fin()
 	_ve(await _hasta(func(): return c.companeros.size() == otros.size()), "veo a mis compañeros", c.companeros.size())
 	cp = c.companeros.values()[0]
+	_ve(Red.uno.escena == (modo != "endless" and etapa == 0), "la escena inicial va solo en la primera partida de la sala", [Red.uno.escena, etapa])
+	if Red.uno.escena:
+		await _escena_inicial()
 	await _junta("empezo")
+
+## Todos ven la escena inicial a la vez, y termina para todos cuando la corta el anfitrión.
+func _escena_inicial() -> void:
+	var cine = main.cine
+	_ve(await _hasta(func(): return cine.active and cine.kind == "inicio" and cine.t > 0.3, 25.0), "empieza la escena inicial", [cine.active, cine.kind, cine.t])
+	var t0: float = Time.get_unix_time_from_system() - cine.t        # a qué hora empezó en esta pantalla
+	for o in (func(x): return x if otros.size() > 1 else [x]).call(await _junta("escena", t0)):
+		_ve(absf(float(o) - t0) < (0.6 if otros.size() < 3 else 2.5), "la escena empieza a la vez en todas las pantallas", float(o) - t0)      # con seis juegos en un mismo computador, todos van a saltos
+	if not _host():
+		cine.skip()
+		await _pasos(5)
+		_ve(cine.active or otros.size() > 1, "solo la corta el anfitrión")
+	await _junta("vista")
+	if _host():
+		cine.skip()
+	_ve(await _hasta(func(): return not cine.active and not p.in_menu, 5.0), "termina para todos y se empieza a jugar")
 
 # ---------------------------------------------------------------- historia
 func _historia() -> void:
@@ -532,6 +551,9 @@ func _quieta() -> void:                  # nada sale hasta que la prueba lo pida
 	main.endless.state = "rest"
 	main.endless.tm = 999999
 
+func _sin_monedas() -> bool:
+	return await _hasta(func(): return main.coin_nodes.all(func(q): return not q.visible), 8.0)
+
 func _endless_1() -> void:
 	await _empezo()
 	var ed: Node = main.endless
@@ -592,7 +614,10 @@ func _endless_1() -> void:
 	_ve(ed.earn == 1, "cada uno gana su moneda del lobby", ed.earn)
 	_ve(await _hasta(func(): return ed.pickups.size() == 3, 3.0), "munición y un botiquín por jugador", ed.pickups.size())
 	_quieta()
-	await _pasos(20)
+	_ve(await _sin_monedas(), "las monedas que quedaron en el piso vuelan hasta los jugadores", main.coin_nodes.size())
+	await _junta("recogidas")
+	await _pasos(10)
+	_ve(p.coins == int(await _junta("bolsa", p.coins)), "los dos terminan la oleada con las mismas monedas", p.coins)
 	await _junta("cajas")
 	if not _host():
 		var k: Dictionary = ed.pickups.filter(func(q): return q.k == "botiquin")[0]
@@ -652,6 +677,8 @@ func _endless_1() -> void:
 		t.take_damage(9999.0, p.global_position, 0.0)
 	await _pasos(20)
 	_quieta()
+	await _sin_monedas()
+	await _junta("sin monedas")
 	# armería
 	if _host():
 		p.coins = 500
@@ -743,6 +770,9 @@ func _tarde() -> void:
 	if c == null:
 		await _fin()
 	if _host():
+		_ve(await _hasta(func(): return main.cine.active and main.cine.kind == "inicio" and main.cine.t > 0.5, 25.0), "jugando solo no espera a nadie para la escena inicial", main.cine.t)
+		main.cine.skip()
+		await _pasos(5)
 		for e in main.enemies:
 			e.process_mode = Node.PROCESS_MODE_DISABLED
 		main.enemies[2].take_damage(9999.0, p.global_position)

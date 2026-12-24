@@ -21,7 +21,7 @@ const ESPERA_VUELTA := 20.0        # segundos que se le guardan las cosas a uno 
 const LUGARES := [[3.0, 16.0], [4.2, 14.4]]      # dónde empiezan el quinto y el sexto
 const REVIVE := 1.9                # a qué distancia se levanta a un compañero
 const CUERPO := ["act", "loop", "hold", "stop", "hit", "eyes"]
-const ECOS := ["tracer", "disparo", "play3d", "tone"]
+const ECOS := ["tracer", "disparo", "play3d"]
 
 var main: Node
 var red: Red
@@ -50,6 +50,9 @@ var _pago_ms: int = 0
 var _esperan: Dictionary = {}      # clave -> [segundos, lugar] de los que se cortaron
 var _chau: Dictionary = {}
 var _cae_t: float = 0.0
+var _cargaron: Dictionary = {}     # quiénes ya tienen el mapa armado (lo sabe el anfitrión)
+var _arranca: bool = false         # la escena inicial ya puede empezar
+var _nacio: int = Time.get_ticks_msec()
 
 # ---------------------------------------------------------------- datos que viajan
 ## Vector3 y Color no existen en JSON.
@@ -157,6 +160,18 @@ func nombre_de(k: int) -> String:
 	if k == yo:
 		return red.nombre
 	return companeros[k].nombre if companeros.has(k) else "Alguien"
+
+## La escena inicial empieza a la vez en todas las pantallas. El anfitrión espera a que terminen de cargar, pero no se cuelga por uno que no llega.
+func todos_listos() -> bool:
+	var va: int = Time.get_ticks_msec() - _nacio
+	if _arranca:
+		return true
+	if host and (va > 15000 or red.otros().all(func(i): return _cargaron.has(i))):
+		_arranca = true
+		red.avisa(["cine", "inicio"])
+	elif not host and va > 45000:                  # el anfitrión no avisó nunca: se entra a jugar
+		main.cine.stop()
+	return _arranca
 
 ## Red avisa que cambió la lista de gente (entró uno, volvió, o cambió de aspecto).
 func gente() -> void:
@@ -469,7 +484,7 @@ func cai() -> void:
 ## Cayó un compañero.
 func cayo(c: Companero) -> void:
 	main.hud.toast("CAÍDO", c.nombre)
-	main.play3d("res://audio/sfx/dolor.mp3", c.global_position, 0.0)
+	main.suena_en("me_duele", c.global_position, 8.0, 0.85)
 
 ## Al que se puede levantar desde aquí.
 func caido_cerca() -> Companero:
@@ -505,7 +520,7 @@ func arriba(a: int, por: int) -> void:
 	elif companeros.has(a):
 		companeros[a].levanta()
 		main.hud.say(("Levantaste a %s." % nombre_de(a)) if por == yo else ("%s levantó a %s." % [nombre_de(por), nombre_de(a)]), 3.0)
-	main.sfx_ui("buy")
+	main.sfx_ui("compra")
 
 # ya no queda nadie en pie
 func _todos_caidos(delta: float) -> void:
@@ -585,7 +600,7 @@ func _de_uno(c: Companero, q: Array) -> void:
 	match q[0]:
 		"golpe":
 			c.golpea()
-			main.sfx_lejos("swing", c.global_position)
+			main.suena_en(Sonidos.golpe(c.arma), c.global_position)
 		"tiro":
 			c.dispara(dec(q[1]))
 		"dolor":
@@ -604,6 +619,9 @@ func _pedido(c: Companero, q: Array) -> void:
 	match q[0]:
 		"mundo":
 			red.avisa(["mundo", Partida.todo(main)], c.red_id)
+			_cargaron[c.red_id] = true
+			if _arranca:                      # terminó de cargar cuando la escena inicial ya había empezado
+				red.avisa(["cine" if main.cine.active and main.cine.kind == "inicio" else "cinefin", "inicio"], c.red_id)
 		"haz":
 			if not c.dead:
 				main.haz(str(q[1]), dec(q[2]), c.clave)
@@ -615,7 +633,7 @@ func _pedido(c: Companero, q: Array) -> void:
 				e.take_damage(a, Vector3(q[3], 0.0, q[4]) / 100.0, clampf(float(q[5]), 0.0, 20.0), clampf(float(q[6]), 0.0, 3.0))
 				if not e.dead:
 					e.golpeo = 0
-					main.play3d("res://audio/sfx/dolor.mp3", e.global_position, -7.0)
+					main.se_queja(e, -7.0)
 		"parry":
 			var e: Node = en.get(int(q[1]))
 			if e != null and not e.dead:
@@ -666,7 +684,7 @@ func _aviso(q: Array) -> void:
 			if q[2] == "hit":
 				if Time.get_ticks_msec() - e.pego_t < 600:      # ese golpe es mío: ya se vio
 					return
-				main.play3d("res://audio/sfx/dolor.mp3", e.global_position, -7.0)
+				main.se_queja(e, -7.0)
 			e.model.callv(q[2], dec(q[3]))
 		"b":
 			var e: Node = en.get(int(q[1]))
@@ -710,7 +728,7 @@ func _aviso(q: Array) -> void:
 		"c+":
 			main._coin(Vector3(q[2] / 100.0, 0.5, q[3] / 100.0), int(q[1]))
 		"c-":
-			main.sin_moneda(int(q[1]))
+			main.tomaron_moneda(int(q[1]))
 		"$":
 			main.player.coins = int(q[1])
 		"foto":
@@ -727,6 +745,9 @@ func _aviso(q: Array) -> void:
 		"arriba":
 			arriba(int(q[1]), int(q[2]))
 		"cine":
+			_arranca = true
+			if q[1] == "inicio" and main.cine.active and main.cine.kind == "inicio":       # ya la tengo, a oscuras
+				return
 			main.cierra_todo()
 			main.cine.play(str(q[1]), main._boss_ready if q[1] == "llegada" else Callable())
 		"cinefin":

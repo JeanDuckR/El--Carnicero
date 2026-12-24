@@ -1,5 +1,5 @@
 extends Node
-## Fotos de todas las pantallas de la interfaz:  -- --pantallas=<carpeta> [--tactil] [--solo=hud,menus,mini,endless,guardia] [--juego=gen+panel]
+## Fotos de todas las pantallas de la interfaz:  -- --pantallas=<carpeta> [--tactil] [--solo=hud,menus,mini,endless,guardia,lecciones] [--juego=gen+panel]
 var main: Node
 var dirn: String = ""
 var juego: String = ""         # solo estos minijuegos
@@ -29,6 +29,8 @@ func run(m: Node) -> void:
 		await _endless()
 	if solo.contains("guardia"):
 		await _guardia()
+	if solo.contains("lecciones"):
+		await _lecciones()
 	print("[pantallas] listas")
 	get_tree().quit()
 
@@ -86,10 +88,13 @@ func _hud() -> void:
 	await _foto("hud3", 0.9)
 	main.attic.set_process(false)
 	main.attic.bars_ui.visible = true
-	var y: float = 54.0
-	for q in [["TOMÁS, EL CAPATAZ  ·  ¡FURIOSO!", 0.72], ["KIMEY PINTO  ·  PÁGINAS: 7", 1.0], ["GASPAR KERROL", 0.31]]:
-		var r: Ui.Jefe = main.attic.rows[int((y - 54.0) / 66.0)]
-		r.offset_left = -280.0
+	var y: float = 96.0 if main.touch_on else 54.0      # como en attic.gd
+	var fila: int = 0
+	for q in [["EL CAPATAZ (ZAHIR ROBINSON)  ·  ¡FURIOSO!", 0.72], ["EL ESCRITOR (KIMEY PINTO)  ·  PÁGINAS: 7", 1.0], ["GASPAR KERROL, LÍDER REBELDE", 0.31]]:
+		var r: Ui.Jefe = main.attic.rows[fila]
+		fila += 1
+		r.offset_left = -r.size.x / 2.0
+		r.offset_right = r.size.x / 2.0
 		r.offset_top = y
 		r.visible = true
 		r.poner(q[0], q[1], 0.01)
@@ -99,19 +104,42 @@ func _hud() -> void:
 		r.visible = false
 	main.attic.set_process(true)
 	for q in [[2, "nota1"], [14, "nota2"], [24, "nota3"], [9, "nota4"]]:
-		main.hud.show_note(main.W.notes[q[0]].t, main.W.notes[q[0]].s)
-		await _foto(q[1])
+		main.hud.show_note(main.W.notes[q[0]].t, main.W.notes[q[0]].s, Autores.DE_NOTA[q[0]])
+		await _foto(q[1], 1.2)
 		main.hud.close_note()
 	main.hud.toggle_pause()
 	await _foto("pausa")
 	main.hud.toggle_pause()
+	p.dead = true                    # así se esconden también los botones del celular
 	main.hud.show_over(false)
 	await _foto("fin1", 1.0)
 	main.hud.show_over(true, "La revolución")
 	await _foto("fin2", 1.0)
 	main.hud.over.visible = false
+	p.dead = false
 	main.progress.unlock("capataz")
 	await _foto("logro", 1.0)
+
+## Las tarjetas que enseñan a jugar, con teclado y con mando (o con los dedos: --tactil).
+func _lecciones() -> void:
+	_empieza()
+	Ajustes.pon("ensena", true)
+	var l: Leccion = main.hud.leccion
+	_pon(3.0, 14.7, -90)
+	for modo in ([""] if main.touch_on else ["", "mando"]):
+		Mando.activo = modo == "mando"
+		main.hud.cambia_control()
+		for k in Leccion.LECCIONES:
+			if main.touch_on and Leccion.LECCIONES[k].dedo == "":
+				continue
+			l._muestra(k)
+			l._antes.giro = 0.7
+			await _foto("lec%s_%s" % [modo, k], 0.45)
+	Mando.activo = false
+	l._muestra("mira")
+	await _s(0.4)
+	l._logrado()
+	await _foto("lec_hecho", 0.4)
 
 ## El bloqueo con cada arma, un parry de verdad y un golpe parado a medias.
 func _guardia() -> void:
@@ -169,6 +197,9 @@ func _menus() -> void:
 	var m = main.menus
 	m.difficulty()
 	await _foto("m_dif")
+	for t in Ajustes.PESTANAS:
+		main.menus.ajustes(t[0])
+		await _foto("m_aj_" + t[0])
 	m.achievements()
 	await _foto("m_logros")
 	m.open_account()

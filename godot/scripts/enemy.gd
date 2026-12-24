@@ -3,6 +3,9 @@ extends CharacterBody3D
 
 const AVISO := 0.3            # cuánto antes de disparar brilla el arma, en segundos (el golpe también tarda eso)
 const ATURDE := 1.4           # cuánto lo aturde un parry
+const OLVIDA := 12.0          # segundos sin verte hasta que deja de buscarte
+const OYE := 3.0              # los primeros te sigue por los pasos; después va hasta donde te vio y mira alrededor
+const OYE_AGACHADO := 0.8
 
 var kind: String = "basic"
 var hp: float = 2.0
@@ -27,6 +30,15 @@ var model: Rig
 var swings: int = 0           # alterna sus dos ataques
 var cast_at: int = -999       # paso en que un brujo empezó a cargar la esfera
 var last_pos: Vector3
+# buscar a quien se escondió (rumbo.gd)
+var camino: PackedVector2Array   # las esquinas por las que hay que pasar
+var camino_i: int = 1
+var camino_t: float = 0.0        # cuánto falta para volver a calcularlo
+var lo_ve: bool = true           # la última vez que miró, lo tenía a la vista
+var llega: bool = true           # hay por dónde llegar
+var espera: bool = false         # ya lo buscan otros que están más cerca
+var sin_ver: float = 0.0         # segundos que lleva sin verlo
+var visto: Vector3               # dónde estaba la última vez que lo vio o lo oyó
 var stun: float = 0.0
 var minion: bool = false     # refuerzo llamado por un jefe
 # modo Endless
@@ -92,8 +104,7 @@ func _build_model(k: String) -> void:
 func make_elite() -> void:
 	elite = true
 	model.scale *= 1.12
-	var ring: MeshInstance3D = main.hazards.floor_mark(main.hazards.ring_mesh(0.76), Color(1.0, 0.16, 0.06, 0.75))
-	ring.scale = Vector3(0.55, 1.0, 0.55)
+	var ring: MeshInstance3D = Magia.marca(Magia.ARO, Color(1.0, 0.12, 0.04), Vector2(0.62, 0.62))
 	ring.position.y = 0.04
 	add_child(ring)
 	var gem := MeshInstance3D.new()
@@ -104,8 +115,9 @@ func make_elite() -> void:
 	gm.rings = 1
 	gem.mesh = gm
 	gem.material_override = Figure.mat(Color(1.0, 0.18, 0.12), 0.4, Color(1.0, 0.1, 0.05))
-	gem.position.y = 2.15
 	add_child(gem)
+	var cabeza: Transform3D = model.skel.global_transform * model.skel.get_bone_global_rest(model.skel.find_bone("cabeza"))
+	gem.position.y = cabeza.origin.y - global_position.y + 0.42 * model.scale.y        # flota sobre la cabeza, sea del alto que sea
 	fx_nodes["elite"] = [ring, gem]
 
 # la luz roja del explosivo parpadea
@@ -142,11 +154,14 @@ func _physics_process(delta: float) -> void:
 	to.y = 0.0
 	var d: float = to.length()
 	if d > 34.0 and not relentless:
-		alert = alert and d <= 45.0          # lejos, o en otro piso: se le pasa
+		if alert:                            # lejos, o en otro piso: se le pasa
+			lo_ve = false
+			_no_lo_ve(delta * 3.0)
 		return
 	if not alert:
-		if d < 11.0 and not pl.dead and main.has_los(global_position + Vector3(0, 1.4, 0), pl.global_position + Vector3(0, 1.2, 0)):
-			if d < 5.0 or (to.normalized().dot(Vector3(-sin(rotation.y), 0, -cos(rotation.y))) > -0.2):
+		var nota: Vector2 = main.se_nota(pl)
+		if d < nota.x and not pl.dead and main.has_los(global_position + Vector3(0, 1.4, 0), pl.global_position + Vector3(0, 0.9 if nota.x < 11.0 else 1.2, 0)):
+			if d < nota.y or (to.normalized().dot(Vector3(-sin(rotation.y), 0, -cos(rotation.y))) > -0.2):
 				wake()
 		return
 	if pl.dead:
@@ -154,15 +169,26 @@ func _physics_process(delta: float) -> void:
 		return
 	cd -= delta
 	var dir: Vector3 = to / maxf(d, 0.001)
-	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * 8.0))
+	var va: Vector3 = _hacia(pl, dir, delta)
+	if not lo_ve and not relentless and not _no_lo_ve(delta * (1.0 if llega else 3.0)):
+		return
+	if va == Vector3.ZERO and not lo_ve:      # llegó y ya no está: mira para los dos lados
+		rotation.y += sin(sin_ver * 2.4) * 1.9 * delta
+	else:
+		var mira: Vector3 = dir if lo_ve else va
+		rotation.y = lerp_angle(rotation.y, atan2(-mira.x, -mira.z), minf(1.0, delta * 8.0))
+	if espera:
+		va = Vector3.ZERO
 	var mv: Vector3 = Vector3.ZERO
 	var reach: float = rng + 0.5
 	var sp: float = spd * (0.5 if slowed > 0 else 1.0)
 	if ranged:
-		if d < keep:
+		if not lo_ve:
+			mv = va * sp
+		elif d < keep:
 			mv = -dir * sp * 0.8
 		elif d > rng - 1.0:
-			mv = dir * sp
+			mv = va * sp
 		else:
 			mv = dir.rotated(Vector3.UP, PI / 2.0) * side * sp * 0.35
 		var casts: bool = element != "" and cd <= 16.0 / 60.0 and Engine.get_physics_frames() - cast_at > 40
@@ -183,9 +209,9 @@ func _physics_process(delta: float) -> void:
 				cd = cd_max
 				avisado = false
 	else:
-		if d > reach:
-			mv = dir * sp
-		if d <= reach + 0.2 and cd <= 0.0 and wind < 0.0:
+		if d > reach or not lo_ve:
+			mv = va * sp
+		if d <= reach + 0.2 and cd <= 0.0 and wind < 0.0 and lo_ve and not model.hits.is_empty():      # el explosivo no pega: revienta al llegar
 			wind = 0.0
 			_avisa()
 			cd = cd_max
@@ -217,6 +243,50 @@ func _physics_process(delta: float) -> void:
 	var real: Vector3 = get_real_velocity()
 	model.vel = Vector3(real.x - kb.x, 0, real.z - kb.z) if mv.length() > 0.1 else Vector3.ZERO
 	model.eyes(1)
+
+## Hacia dónde caminar para llegar a su presa: derecho si hay paso y, si no, por el camino que rodea paredes y muebles.
+## Cero = no hay más que avanzar: está detrás de una puerta cerrada, o ya no está donde lo vio.
+func _hacia(pl: CharacterBody3D, dir: Vector3, delta: float) -> Vector3:
+	camino_t -= delta
+	if camino_t <= 0.0:
+		camino_t = randf_range(0.30, 0.42)
+		lo_ve = main.has_los(global_position + Vector3(0, 1.4, 0), pl.global_position + Vector3(0, 1.2, 0))
+		if lo_ve or not _cede() or sin_ver < (OYE_AGACHADO if pl.get("crouching") == true else OYE):
+			visto = pl.global_position
+		camino = main.rumbo.camino(global_position, visto)
+		camino_i = 1
+		llega = Rumbo.llega(camino, visto)
+		espera = not lo_ve and _cede() and main.sobran(self)
+	if lo_ve:
+		sin_ver = minf(sin_ver, 0.0)
+	if lo_ve and camino.size() < 3 and llega:
+		return dir
+	var yo := Vector2(global_position.x, global_position.z)
+	while camino_i < camino.size() - 1 and yo.distance_squared_to(camino[camino_i]) < 0.09:
+		camino_i += 1
+	if camino_i >= camino.size():
+		return dir
+	var v: Vector2 = camino[camino_i] - yo
+	if camino_i == camino.size() - 1 and v.length_squared() < 0.09:
+		return dir if lo_ve and llega else Vector3.ZERO
+	v = v.normalized()
+	return Vector3(v.x, 0, v.y)
+
+## Los jefes y los de Endless no esperan turno para perseguir.
+func _cede() -> bool:
+	return not relentless
+
+## Suma el tiempo que lleva sin verlo; falso = se cansó y vuelve a estar tranquilo.
+func _no_lo_ve(seg: float) -> bool:
+	sin_ver += seg
+	if sin_ver < OLVIDA:
+		return true
+	sin_ver = 0.0
+	alert = false
+	espera = false
+	camino = PackedVector2Array()
+	camino_t = 0.0
+	return false
 
 # todos los pisos son planos: solo hay que bajar si apareció un poco en el aire
 func _avanza() -> void:
@@ -250,7 +320,7 @@ func parried(melee: bool, quien: Node3D = null) -> void:
 		main.eco("tracer", [quien.choque(), global_position + Vector3(0, 1.25, 0)])
 		take_damage(maxf(2.5, max_hp * 0.3), quien.global_position, 3.0)
 		if not dead and quien == main.player:
-			main.sfx_hit(global_position)
+			main.sfx_hit(self)
 
 ## Lo hace aquí y, si es el anfitrión, también en las otras pantallas. Solo los métodos de PARA_TODOS (o los de cada jefe).
 func _todos(metodo: String, args: Array = []) -> void:
@@ -264,11 +334,16 @@ func para_todos() -> Array:
 func wake() -> void:
 	if titere:
 		return
+	if not alert:
+		main.grita(self)
 	alert = true
+	visto = main.presa(self).global_position
 	cd = maxf(cd, 0.5)
-	for e in main.enemies:
-		if e != self and not e.dead and not e.alert and e.global_position.distance_to(global_position) < 6.0:
+	for e in main.enemies:                    # les avisa a los que tiene cerca, pero no a través de las paredes
+		if e != self and not e.dead and not e.alert and e.global_position.distance_to(global_position) < 6.0 \
+				and Rumbo.largo(main.rumbo.camino(global_position, e.global_position)) < 8.0:
 			e.alert = true
+			e.visto = visto
 
 func fire(pl: CharacterBody3D) -> void:
 	if element != "":
@@ -300,7 +375,7 @@ func take_damage(a: float, from: Vector3, knock: float = 4.0, stun_secs: float =
 		main.coop.golpe(self, a, from, knock, stun_secs)
 		return
 	hp -= a
-	if not alert:
+	if not alert and hp > 0.0:              # al que cae de un golpe por sorpresa no le da tiempo de avisar
 		wake()
 	var push: Vector3 = global_position - from
 	push.y = 0.0
@@ -321,6 +396,8 @@ func die() -> void:
 		for n3 in (fx_nodes[k] if fx_nodes[k] is Array else [fx_nodes[k]]):
 			n3.queue_free()
 	fx_nodes.clear()
+	if frozen > 0.0:
+		main.hazards.magia.descongela(global_position)
 	if lamp != null:
 		lamp.visible = false
 	model.die(kb, fall)

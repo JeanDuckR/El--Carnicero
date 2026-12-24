@@ -111,7 +111,7 @@ func _test() -> void:
 	var p = main.player
 	ed.start()
 	await _wait(20)
-	_check(ed.on and ed.built and main.enemies.is_empty(), "empieza: arena armada y sin enemigos de la historia")
+	_check(ed.on and ed.built and main.enemies.is_empty() and main.coin_nodes.is_empty(), "empieza: arena armada y sin enemigos ni monedas de la historia")
 	_check(p.position.x > 200.0 and p.position.y > -0.1 and p.position.y < 0.3, "el jugador está parado en la arena")
 	_check(p.mhp == 100.0 and p.coins == 0 and ed.state == "rest", "vida 100, sin monedas, en descanso")
 	await _shot("1_arena")
@@ -131,6 +131,18 @@ func _test() -> void:
 	_check(ed.state == "rest" and ed.save.coins == 1 and ed.kills == 6, "oleada superada: +1 moneda de lobby, 6 bajas")
 	_check(p.coins >= 12, "las bajas dan monedas de partida (%d)" % p.coins)
 	_check(ed.pickups.size() == 2, "aparecen munición y botiquín")
+	var tenia: int = p.coins
+	for i in range(4):
+		main._coin(p.global_position + Vector3(12.0 * cos(i * 1.6), 0.5, 12.0 * sin(i * 1.6)))
+	var sueltas: Array = main.coin_nodes.slice(-4)
+	_check(await _until(func(): return sueltas.all(func(c): return not is_instance_valid(c) or not c.visible), 200) and p.coins >= tenia + 8, "superada la oleada, las monedas del piso vuelan hasta el jugador")
+	var lejos: Array = ed.pickups.map(func(k): return Vector2(k.x - p.global_position.x, k.z - p.global_position.z).length())
+	_check(lejos.min() > 3.0 and Vector2(ed.pickups[0].x - ed.pickups[1].x, ed.pickups[0].z - ed.pickups[1].z).length() >= 4.0, "las cajas no caen encima del jugador ni pegadas: %s" % [lejos])
+	p.hp = p.mhp
+	for k in ed.pickups.duplicate():
+		p.position = Vector3(k.x, 0.05, k.z)
+		await _wait(8)
+	_check(ed.pickups.size() == 2, "con toda la vida y sin armas de fuego, las cajas quedan para después")
 	p.inv = 0.0
 	p.hp = 20.0
 	for k in ed.pickups.duplicate():
