@@ -1,8 +1,7 @@
-name: Compilar APK y PC
+name: Versión anterior (navegador)
 
+# Solo a mano: el juego actual es el de Godot (windows.yml)
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -108,5 +107,5 @@ jobs:
             - carne-de-corral.apk: para celulares Android.
             - Carne-de-Corral-Windows.exe: para PC, se abre directo sin instalar.
             - Carne-de-Corral-Windows.zip: para PC, descomprime y abre "Carne de Corral.exe".
-          make_latest: true
+          make_latest: false
           files: descargas/*

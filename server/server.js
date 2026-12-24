@@ -3,7 +3,7 @@
 // Uso:  node server.js   (en Render se inicia solo). La version de PC tambien lo usa por dentro.
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
 const { WebSocketServer } = require('ws');
-const VER = 6, MAXP = 4, MAX_ROOMS = 300;
+const VER = 6, MAXP = 4, MAXP_SALA = 6, MAX_ROOMS = 300;   // MAXP: por defecto; el juego nuevo pide salas de hasta MAXP_SALA (campo "max" al crear)
 const crearCuentas = require('./cuentas.js');
 
 function lanIPs() {
@@ -48,10 +48,10 @@ function startServer(opts = {}) {
     const used = new Set([...r.players.values()].map(p => p.idx)); let idx = 0; while (used.has(idx)) idx++;
     const p = { id: ws.id, ws, name: cleanName(name), idx };
     r.players.set(ws.id, p); ws.room = r;
-    send(ws, { t: 'joined', code: r.code, id: ws.id, host: ws === r.host, hostId: r.host.id, idx, players: plist(r), started: r.started, diff: r.diff });
+    send(ws, { t: 'joined', code: r.code, id: ws.id, host: ws === r.host, hostId: r.host.id, idx, players: plist(r), started: r.started, diff: r.diff, max: r.max });
     bcast(r, { t: 'peer', i: ws.id, n: p.name, x: idx }, ws);
     if (r.started && ws !== r.host) send(r.host, { t: 'late', i: ws.id });
-    log('Sala ' + r.code + ': entro ' + p.name + ' (' + r.players.size + '/' + MAXP + ')');
+    log('Sala ' + r.code + ': entro ' + p.name + ' (' + r.players.size + '/' + r.max + ')');
   }
   function leave(ws) {
     const r = ws.room; if (!r) return; ws.room = null; const p = r.players.get(ws.id); r.players.delete(ws.id);
@@ -73,12 +73,12 @@ function startServer(opts = {}) {
         if (m.v !== VER) { send(ws, { t: 'err', m: (m.v || 0) < VER ? 'Tu juego esta desactualizado. Descarga la version nueva de Carne de Corral y vuelve a intentarlo.' : 'El servidor tiene una version vieja del juego. Avisa a quien lo administra.' }); return; }
         if (m.t === 'create') {
           if (rooms.size >= MAX_ROOMS) { send(ws, { t: 'err', m: 'El servidor esta lleno, intenta mas tarde.' }); return; }
-          const room = { code: newCode(), host: ws, players: new Map(), started: false, diff: 'normal' };
+          const room = { code: newCode(), host: ws, players: new Map(), started: false, diff: 'normal', max: Number.isInteger(m.max) ? Math.min(MAXP_SALA, Math.max(2, m.max)) : MAXP };
           rooms.set(room.code, room); join(room, ws, m.name); log('Sala ' + room.code + ' creada'); return;
         }
         const room = rooms.get(String(m.code || '').toUpperCase().trim());
         if (!room) { send(ws, { t: 'err', m: 'No existe una sala con ese codigo.' }); return; }
-        if (room.players.size >= MAXP) { send(ws, { t: 'err', m: 'La sala esta llena (maximo 4 jugadores).' }); return; }
+        if (room.players.size >= room.max) { send(ws, { t: 'err', m: 'La sala esta llena (maximo ' + room.max + ' jugadores).' }); return; }
         join(room, ws, m.name); return;
       }
       if (!r) return;

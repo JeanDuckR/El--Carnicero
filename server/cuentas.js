@@ -353,7 +353,7 @@ module.exports = function crearCuentas(opts = {}) {
     if (bloqueado('lb:' + ip, 60)) throw LIMITE();
     contar('lb:' + ip);
     const ti = String(b.ti == null ? '' : b.ti).slice(0, 30);
-    const c = Number.isInteger(b.c) && b.c >= 1 && b.c <= 4 ? b.c : 1;   // jugadores en la partida (Endless cooperativo)
+    const c = Number.isInteger(b.c) && b.c >= 1 && b.c <= 6 ? b.c : 1;   // jugadores en la partida (Endless cooperativo)
     const quien = await conSesion(req, async reg => ({ k: reg.k, u: reg.u }));
     const r = await bloquear('lb', async () => {
       let t = (await leer('lb:endless')) || [];
