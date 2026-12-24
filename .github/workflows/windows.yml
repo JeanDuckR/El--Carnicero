@@ -1,0 +1,103 @@
+name: Versión para Windows
+
+# Arma el juego de Godot para Windows, lo prueba en una máquina con Windows y, si se le da una etiqueta, lo agrega a esa versión.
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: Versión publicada a la que se agrega el zip (por ejemplo v2.0). Vacío = solo armar y probar.
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows
+  cancel-in-progress: true
+
+env:
+  GODOT: 4.8-stable
+
+jobs:
+  armar:
+    name: Armar
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Bajar Godot y sus plantillas
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          curl -sSLf --retry 3 -o /tmp/godot.zip "$base/Godot_v${GODOT}_linux.x86_64.zip"
+          curl -sSLf --retry 3 -o /tmp/plantillas.tpz "$base/Godot_v${GODOT}_export_templates.tpz"
+          unzip -q /tmp/godot.zip -d /tmp && mv "/tmp/Godot_v${GODOT}_linux.x86_64" /tmp/godot
+          donde="$HOME/.local/share/godot/export_templates/${GODOT/-/.}"
+          mkdir -p "$donde"
+          unzip -q -j /tmp/plantillas.tpz templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/version.txt -d "$donde"
+          rm /tmp/godot.zip /tmp/plantillas.tpz
+          cat "$donde/version.txt"
+      - name: Preparar imágenes, modelos y sonidos
+        run: |
+          # para PC sobran las imágenes en el formato de los celulares: sin ellas se prepara en la mitad del tiempo
+          sed -i 's/import_etc2_astc=true/import_etc2_astc=false/' godot/project.godot
+          time /tmp/godot --headless --path godot --import > /tmp/importar.log 2>&1 || { tail -n 60 /tmp/importar.log; exit 1; }
+          grep -iE "^(ERROR|SCRIPT ERROR)" /tmp/importar.log | sort | uniq -c | head -n 20 || true
+      - name: Exportar
+        run: |
+          set -e
+          mkdir -p "pc/Carne de Corral"
+          /tmp/godot --headless --path godot --export-release "Windows" "$PWD/pc/Carne de Corral/Carne de Corral.exe" 2>&1 | tail -n 30
+          ls -l "pc/Carne de Corral"
+          test -s "pc/Carne de Corral/Carne de Corral.exe"
+          test -s "pc/Carne de Corral/Carne de Corral.pck"
+          cp docs/publicidad/LEEME.txt "pc/Carne de Corral/LEEME.txt"
+          cd pc && zip -q -r ../Carne-de-Corral-Windows.zip "Carne de Corral" && ls -l ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Carne-de-Corral-Windows.zip
+          compression-level: 0
+          retention-days: 5
+
+  probar:
+    name: Probar en Windows
+    needs: armar
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - name: Jugar solo, sin pantalla
+        shell: pwsh
+        run: |
+          Expand-Archive Carne-de-Corral-Windows.zip -DestinationPath .
+          $exe = Join-Path $PWD 'Carne de Corral\Carne de Corral.exe'
+          (Get-Item $exe).VersionInfo | Format-List ProductName, FileVersion, CompanyName
+          $mal = 0
+          foreach ($p in @(@('historia', '--selftest'), @('endless', '--endless'))) {
+            $log = Join-Path $PWD "$($p[0]).log"
+            $j = Start-Process -FilePath $exe -ArgumentList '--headless', '--log-file', "`"$log`"", '--', $p[1] -PassThru
+            if (-not $j.WaitForExit(600000)) { $j.Kill(); Write-Host "::error::$($p[0]): no terminó"; $mal++ }
+            $j.WaitForExit()
+            $texto = Get-Content $log -Encoding utf8
+            $texto | Select-String 'FALLA|SCRIPT ERROR' | Select-Object -First 30
+            if (($texto | Select-String 'FALLAS: 0').Count -eq 0) { Write-Host "::error::$($p[0]): hay fallas"; $texto | Select-Object -Last 30; $mal++ }
+          }
+          exit $mal
+
+  agregar:
+    name: Agregar a la versión publicada
+    needs: probar
+    if: inputs.etiqueta != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - run: gh release upload "$ETIQUETA" Carne-de-Corral-Windows.zip --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          ETIQUETA: ${{ inputs.etiqueta }}
+          GH_TOKEN: ${{ github.token }}

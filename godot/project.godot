@@ -1,0 +1,26 @@
+; Carne de Corral, hecho con Godot 4
+config_version=5
+
+[application]
+config/name="Carne de Corral"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Carne de Corral (Godot)"
+config/icon="res://arte/icono.png"
+boot_splash/bg_color=Color(0.03, 0.01, 0.01, 1)
+boot_splash/show_image=true
+boot_splash/image="res://arte/ui/arranque.png"
+boot_splash/stretch_mode=4
+run/main_scene="res://carga.tscn"
+config/quit_on_go_back=false
+config/features=PackedStringArray("4.4", "GL Compatibility")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/handheld/orientation=4
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1

@@ -1,0 +1,4 @@
+Tipografías de la interfaz (copiadas de Android Studio, sin cambios):
+- Roboto-Regular.ttf  - Copyright 2011 Google Inc. - Licencia Apache 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+- ComingSoon.ttf      - Copyright (c) 2010 Open Window - Licencia Apache 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+- CutiveMono.ttf      - Copyright 2012 The Cutive Project Authors - SIL Open Font License 1.1 (http://scripts.sil.org/OFL)

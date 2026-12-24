@@ -1,0 +1,14 @@
+CARNE DE CORRAL - versión 2.0
+
+Abre "Carne de Corral.exe". No hace falta instalar nada, pero el archivo "Carne de Corral.pck" tiene que quedar en la misma carpeta.
+
+La primera vez, Windows puede mostrar "Windows protegió su PC", porque el juego no lleva una firma pagada:
+Más información -> Ejecutar de todas formas.
+
+Si va lento: Ajustes -> Imagen -> Calidad gráfica -> Baja.
+Pantalla completa: F11.
+
+Tiene violencia, sangre, sustos y destellos de luz. Los destellos y el temblor de la cámara se bajan en Ajustes -> Imagen.
+
+Música del menú: "Balefire", de Scott Buckley, con licencia CC BY 4.0 (www.scottbuckley.com.au).
+Más datos, controles y créditos: https://github.com/JeanDuckR/El--Carnicero
