@@ -6,3 +6,6 @@ audio/v19/originales/
 server/data/
 audio/v25/originales/
 audio/v25/salida/
+godot/.godot/
+*.keystore
+*.blend1
