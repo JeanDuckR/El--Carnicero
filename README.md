@@ -40,7 +40,7 @@ La primera carga prepara los gráficos y puede tardar más de un minuto. Las sig
 - **Endless.** Oleadas sin fin en una arena, una especial cada cinco, con armería, armaduras, magia y tabla de puntajes. En la 100 te espera un jefe.
 - **Cooperativo de 2 a 6 jugadores**, en línea con un código de sala o en la misma Wi-Fi. Sirve para la historia y para Endless, y pueden jugar juntos PC y celular.
 - **Bloqueo y parry.** Cada arma frena distinto según su tamaño. Si bloqueas justo antes del golpe, lo devuelves.
-- **Sigilo.** Agachado te descubren desde más cerca, y el golpe a quien no te vio llegar hace el doble de daño. Si te ven, gritan y te persiguen de una sala a otra.
+- **Sigilo.** Agachado te descubren desde más cerca, y el golpe a quien no te vio llegar hace el doble de daño. Primero dudan («?»); si te ven («!»), gritan, te rodean y te persiguen de una sala a otra. Escóndete y terminan por rendirse.
 - **Siete pieles** para tu cerdo, cada una con su delantal, sus pisadas y su sonido: el de hielo congela el suelo que pisa.
 - **Notas con autor.** Al leer una, a un lado de la hoja se asoma la caricatura de quien la escribió y te la lee en voz alta.
 - **Teclado, mando y pantalla táctil.** Reconoce mandos de Xbox, PlayStation y Nintendo, y cambia solo entre mando y teclado.

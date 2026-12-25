@@ -27,6 +27,9 @@ func parried(melee: bool, quien: Node3D = null) -> void:
 	cd = cd_max * 1.5
 	super.take_damage(4.0, (quien if quien != null else main.player).global_position, 0.0, 0.0)
 
+func _rodea() -> bool:
+	return false
+
 func para_todos() -> Array:
 	return ["_warn", "_furia"]
 

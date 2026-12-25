@@ -69,6 +69,7 @@ var leccion: Leccion
 var tip_lbl: Label              # texto crudo del aviso de "usar"; se dibuja en `avisos`
 var avisos: VBoxContainer
 var tip_crudo: String = "-"
+var marcas: Marcas               # «?» y «!» sobre los enemigos
 var tip_visto: String = ""
 var msg_pila: VBoxContainer
 var msg_caja: PanelContainer
@@ -136,6 +137,9 @@ func build(m: Node) -> void:
 		f.pivot_offset = Vector2(42, 23.5)
 		f.modulate.a = 0.0
 		flechas.append(f)
+	marcas = Marcas.new()
+	juego.add_child(marcas)
+	marcas.setup(m)
 	mira = Ui.Mira.new()
 	juego.add_child(mira)
 	_pon(mira, Control.PRESET_CENTER, 0, 0)
@@ -663,7 +667,7 @@ func _process(delta: float) -> void:
 	_avisos()
 	leccion.avanza(delta)
 	_toasts(delta)
-	if msg_t > 0.0:
+	if msg_t > 0.0 and not main.cine.active:       # durante una escena no se ve: espera a que termine
 		msg_t -= delta
 		msg_caja.modulate.a = clampf(msg_t / 0.35, 0.0, 1.0)
 		if msg_t <= 0.0:
@@ -678,6 +682,7 @@ func _process(delta: float) -> void:
 	borde.visible = a > 0.01
 	borde.modulate.a = a
 	_amenazas(p)
+	marcas.avanza(delta)
 
 func _textos() -> void:
 	var p = main.player

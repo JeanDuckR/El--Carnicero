@@ -85,10 +85,10 @@ static func _nuevo(n: String) -> Material:
 		t.metallic = 0.0 if planta else 0.6
 		t.metallic_specular = 0.1 if planta else 0.5
 		return t
-	if n in ["s_manchas", "s_sangre", "s_charco", "s_telarana", "s_flecha", "s_letra", "s_pintadas"]:
-		var p := pintura(_tex("s_manchas_c" if n == "s_sangre" else n + "_c"), {"s_manchas": 0.92, "s_sangre": 0.24, "s_charco": 0.05, "s_telarana": 1.0, "s_flecha": 0.85, "s_letra": 0.35, "s_pintadas": 0.55}[n])
+	if n in ["s_manchas", "s_sangre", "s_charco", "s_telarana", "s_flecha", "s_letra", "s_pintadas", "s_ojo"]:
+		var p := pintura(_tex("s_manchas_c" if n == "s_sangre" else n + "_c"), {"s_manchas": 0.92, "s_sangre": 0.24, "s_charco": 0.05, "s_telarana": 1.0, "s_flecha": 0.85, "s_letra": 0.35, "s_pintadas": 0.55, "s_ojo": 0.07}[n])
 		p.resource_name = n
-		p.render_priority = {"s_flecha": -5, "s_letra": -3, "s_manchas": -4, "s_sangre": -3, "s_charco": -2, "s_telarana": 1, "s_pintadas": -2}[n]
+		p.render_priority = {"s_flecha": -5, "s_letra": -3, "s_manchas": -4, "s_sangre": -3, "s_charco": -2, "s_telarana": 1, "s_pintadas": -2, "s_ojo": 2}[n]
 		if n in ["s_flecha", "s_letra"]:          # marcas del piso y escrito del ático: se notan un poco aun sin luz
 			p.emission_texture = p.albedo_texture
 			p.emission_energy_multiplier = 0.10 if n == "s_flecha" else 0.55

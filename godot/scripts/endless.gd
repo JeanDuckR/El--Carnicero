@@ -850,4 +850,5 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if on and Controles.baja(ev) and Controles.cual(ev) == "tienda" and not over and not main.menus.is_open() and not main.hud.paused_menu and not main.hud.note_open:
+		get_viewport().set_input_as_handled()      # si no, la misma pulsación le llega al menú recién abierto y lo cierra
 		open_shop()

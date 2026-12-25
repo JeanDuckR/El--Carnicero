@@ -156,7 +156,10 @@ func _dibuja_vivo() -> void:
 		if e.dead or not _dentro(e.global_position.x, e.global_position.z):
 			continue
 		var c: Vector2 = _en(e.global_position.x, e.global_position.z)
-		if e.alert:
+		if e.alert and not e.lo_ve:           # te perdió de vista y te busca
+			vivo.draw_circle(c, 6.0, Color(1.0, 0.62, 0.10, 0.30))
+			vivo.draw_circle(c, 3.4, Color(1.0, 0.66, 0.16))
+		elif e.alert:
 			vivo.draw_circle(c, 6.5, Color(1.0, 0.10, 0.05, 0.35))
 			vivo.draw_circle(c, 3.6, Color(1.0, 0.22, 0.12))
 		else:

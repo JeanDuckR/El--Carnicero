@@ -347,6 +347,8 @@ func _encima() -> void:
 	await _aprieta(JOY_BUTTON_B)
 	_check(not mg.active and gano[0] == 0 and main.jugando(), "B lo deja sin ganar")
 	# caer y volver a intentarlo
+	main.guardado.borra()                 # sin partida guardada: con ella, el botón sería "Seguir desde lo guardado"
+	main.guardado.falta = 99.0
 	p.hurt(99999.0, p.global_position + Vector3(0, 0, 2))
 	await _cuadros(60)
 	_check(main.hud.over.visible and _que(g.sel).begins_with("Reintentar"), "al caer elige Reintentar: " + _que(g.sel))

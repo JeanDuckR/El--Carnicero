@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	var toca: String = cual()
 	# en pausa, con una nota leída en voz alta o en un minijuego, la música se corre a un lado
 	var quiere: float = 1.0
-	if main.voice.playing:
+	if main.voice.playing or main.frases.voz.playing:
 		quiere = 0.30
 	elif main.gallery.scare.active:
 		quiere = 0.0

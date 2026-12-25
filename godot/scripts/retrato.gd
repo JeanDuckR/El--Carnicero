@@ -108,6 +108,12 @@ func _espera() -> void:
 		_tarea = -1
 
 # ---------------------------------------------------------------- entra y sale
+## Las bocas de todas las voces de audio/voces (también las usa frases.gd).
+static func bocas() -> Dictionary:
+	if _bocas.is_empty():
+		_bocas = JSON.parse_string(FileAccess.get_file_as_string("res://data/bocas_notas.json"))
+	return _bocas
+
 ## n: quién (Autores.TODOS). voz: la voz de la nota, "" si no tiene. largo: letras del texto, para saber cuánto tarda en leerla callado.
 func muestra(n: String, voz: String = "", largo: int = 0) -> void:
 	_espera()
@@ -117,9 +123,7 @@ func muestra(n: String, voz: String = "", largo: int = 0) -> void:
 	dedos.visible = visible
 	if not visible:
 		return
-	if _bocas.is_empty():
-		_bocas = JSON.parse_string(FileAccess.get_file_as_string("res://data/bocas_notas.json"))
-	_voz = _bocas.voces.get(voz, [])
+	_voz = bocas().voces.get(voz, [])
 	_calla = 0.6 + largo / 16.0 if _voz.is_empty() else 0.0
 	_t = 0.0
 	_toca = 0.0

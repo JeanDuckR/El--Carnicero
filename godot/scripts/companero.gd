@@ -251,11 +251,13 @@ func choque() -> Vector3:
 
 # ---------------------------------------------------------------- cada cuadro
 func _physics_process(delta: float) -> void:
-	var r: Array = rastro.en(main.coop.ahora(red_id) - Coop.ATRASO)
-	velocity = Vector3.ZERO
-	if not r.is_empty():
-		var v: Vector3 = (r[0] - position) / delta
-		if v.length() < 16.0:
+	var hora: float = main.coop.ahora(red_id) - Coop.ATRASO
+	var r: Array = rastro.en(hora)
+	if r.is_empty():
+		velocity = Vector3.ZERO
+	else:
+		var v: Vector3 = rastro.velocidad(position, r[0], hora)
+		if v.length() < 9.0:           # más que eso es ponerse al día con un aviso que llegó tarde: sigue caminando como venía
 			velocity = v
 		position = r[0]
 		yaw = r[1]

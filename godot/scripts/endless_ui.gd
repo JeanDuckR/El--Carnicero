@@ -56,8 +56,8 @@ func lobby() -> void:
 	_dato(g, "trofeo", "Oleada %d" % d.best, "tu récord")
 	_dato(g, "craneo", str(d.bk), "bajas en tu mejor partida")
 	_dato(g, "moneda", str(d.coins), "monedas para la tienda")
-	_dato(g, "c_skibidi", str(d.boss), "Skibidis vencidos")
-	var l: Label = Ui.texto(v, "Oleadas sin fin con 10 segundos de descanso. Cada oleada superada te da 1 moneda. Desde la oleada 100, algo sale del inodoro.", 15, Ui.APAGADO)
+	_dato(g, "c_skibidi" if d.boss > 0 else "duda", str(d.boss) if d.boss > 0 else "???", "Skibidis vencidos" if d.boss > 0 else "algo te espera muy lejos")
+	var l: Label = Ui.texto(v, "Oleadas sin fin con 10 segundos de descanso. Cada oleada superada te da 1 moneda." + (" Desde la oleada 100, algo sale del inodoro." if d.boss > 0 else " Pocos han llegado a la 100."), 15, Ui.APAGADO)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var j: Button = Ui.carta(v, "jugar", "JUGAR", "", Vector2(0, 74), play, false, true)
 	(j.get_meta("fila").get_child(1).get_child(0) as Label).add_theme_font_size_override("font_size", 34)
@@ -222,7 +222,7 @@ func shop(tab: String, mira: String = "") -> void:
 	if mira != "" and not visto.is_empty():
 		var cuesta: int = int(visto[2])
 		if cuesta < 0:
-			Ui.texto(izq, "Se gana venciendo al Skibidi", 15, Ui.ORO, "fuerte", HORIZONTAL_ALIGNMENT_CENTER)
+			Ui.texto(izq, "Este no se compra: se gana", 15, Ui.ORO, "fuerte", HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			Ui.precio(Ui.carta(izq, "carrito", "COMPRAR", "", Vector2(258, 48), _compra.bind(tab, mira), ed.save.coins < cuesta, true), cuesta, ed.save.coins >= cuesta)
 	_m()._monedas(izq, ed.save.coins)
@@ -234,9 +234,10 @@ func shop(tab: String, mira: String = "") -> void:
 		var id: String = it[0]
 		var price: int = int(it[2])
 		var own: bool = ed.owns(tab, id)
+		var secreto: bool = not own and ed.save.boss == 0 and id in ["skib", "cazador"]      # sus nombres adelantan quién es el jefe
 		var on: bool = ed.save[tab] == id
 		var ico: String = {"skin": "c_cerdo", "blade": "cuchilla", "title": "corona", "hat": "s_" + id if Ui.hay("s_" + id) else "equis"}[tab]
-		var b: Button = Ui.carta(g, ico, it[1], "", Vector2(328, 60), _elige.bind(tab, id), on and mira == "", mira == id)
+		var b: Button = Ui.carta(g, "duda" if secreto else ico, "???" if secreto else it[1], "", Vector2(328, 60), _elige.bind(tab, id), secreto or on and mira == "", mira == id)
 		var foto: TextureRect = b.get_meta("foto")
 		if tab == "skin":
 			foto.texture = Pieles.foto(id)
@@ -249,8 +250,8 @@ func shop(tab: String, mira: String = "") -> void:
 			Ui.sello(b, "Puesto")
 		elif own:
 			Ui.sello(b, "Ponerme", "")
-		elif price < 0:
-			Ui.sello(b, "Vence al Skibidi", "candado")
+		elif secreto or price < 0:
+			Ui.sello(b, "Secreto", "candado")
 		else:
 			Ui.precio(b, price, ed.save.coins >= price)
 	_m()._button(vb, "⬅ Volver al lobby", lobby)

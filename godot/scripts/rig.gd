@@ -55,6 +55,7 @@ var auto: bool = false                  # o la calcula sola mirando cuánto se m
 var gait: String = ""                   # obliga a usar esta marcha hacia adelante
 var frozen: bool = false
 var look: Node3D                        # a quién mira
+var habla: bool = false                 # está diciendo algo: aunque haya caído, la boca sigue
 var boca: float = 0.0                   # cuánto abre la boca al hablar (0 a 1), encima de la animación
 var doing: String = ""                  # acción en curso
 var doing_t: float = 0.0
@@ -542,7 +543,7 @@ func _step(dt: float, near: bool = true) -> void:
 	_low_clip = low
 	_advance(_up, up, _up_clip, dt)
 	_up_clip = up
-	if _holds and doing_t >= dur(doing) and _flinch_t > 40.0 and doing.contains("muerte"):
+	if _holds and doing_t >= dur(doing) and _flinch_t > 40.0 and doing.contains("muerte") and not habla:
 		set_process(false)                       # ya está en el suelo
 	if not _bones.is_empty():
 		_layers(dt, near)

@@ -152,8 +152,12 @@ func _test() -> void:
 	_check(p.hp >= 60.0 - 0.1, "el botiquín cura 40 %% (vida %d)" % int(p.hp))
 	# tienda entre oleadas
 	p.coins = 500
-	ed.open_shop()
+	await _tecla(KEY_B)
 	_check(main.menus.kind == "shop", "B abre la tienda de armas en el descanso")
+	await _tecla(KEY_B)
+	_check(not main.menus.is_open(), "y otra vez B la cierra")
+	await _tecla(KEY_B)
+	_check(main.menus.kind == "shop", "y la vuelve a abrir")
 	for it in main.W.shopi:
 		if it.k == "pistola" or it.k == "vida":
 			main.menus.buy(it)
@@ -180,7 +184,7 @@ func _test() -> void:
 	await _wait(5)
 	_check(ed.state == "rest" and ed.tm > 1400 and ed.armory_open(), "tras la 10 se abre la armería (25 s)")
 	p.coins = 9999
-	ed.open_shop()
+	await _tecla(KEY_B)
 	_check(main.menus.kind == "e24_arm", "B abre la armería")
 	var a = ed.armory
 	var base_mhp: float = p.mhp
@@ -370,6 +374,24 @@ func _test() -> void:
 	await _wait(3)
 	_check(ed.save.skin == "oro" and ed.save.coins == antes and not ed.owns("skin", "hielo"), "probar una piel no la compra")
 	await _shot("12_prueba")
+	# sin haber vencido al jefe, nada dice quién es
+	var vencidos: int = ed.save.boss
+	var titulos: Dictionary = ed.save.duplicate(true)
+	ed.save.boss = 0
+	ed.ui.lobby()
+	await _shot("14_lobby_secreto")
+	_check(not _dice(main.menus.box, ["skibidi", "inodoro"]), "el lobby no adelanta al jefe")
+	ed.ui.shop("title")
+	await _shot("15_titulos_secretos")
+	_check(not _dice(main.menus.box, ["skibidi", "inodoro"]), "los títulos tampoco")
+	ed.save = titulos
+	ed.save.boss = vencidos
+	var ganado: Dictionary = main.progress.d
+	main.progress.d = main.progress.norm({})
+	main.menus.achievements()
+	await _shot("16_logros")
+	_check(not _dice(main.menus.box, ["playa", "capataz", "gaspar", "escritor", "sin liberar", "líderes"]), "los logros no cuentan los finales ni los jefes")
+	main.progress.d = ganado
 	ed.ui._compra("skin", "hielo")
 	await _wait(3)
 	_check(ed.save.skin == "hielo" and ed.save.coins == antes - 80, "se compra y queda puesta")
@@ -404,3 +426,23 @@ func _test() -> void:
 		await ed.ui.board("net")
 		await _wait(5)
 		await _shot("13_tabla")
+
+## Una tecla de verdad, con todo el camino que hace en el juego: apretarla y soltarla.
+func _tecla(k: Key) -> void:
+	for baja in [true, false]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		ev.keycode = k
+		ev.pressed = baja
+		Input.parse_input_event(ev)
+		for i in range(3):
+			await get_tree().process_frame
+
+## ¿Algún texto de esta pantalla tiene una de estas palabras?
+func _dice(n: Node, palabras: Array) -> bool:
+	for l in n.find_children("*", "Label", true, false):
+		for w in palabras:
+			if l.text.to_lower().contains(w):
+				print("     dice: ", l.text)
+				return true
+	return false

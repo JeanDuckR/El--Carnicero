@@ -1,4 +1,4 @@
-CARNE DE CORRAL - versión 2.0
+CARNE DE CORRAL - versión 2.1
 
 Abre "Carne de Corral.exe". No hace falta instalar nada, pero el archivo "Carne de Corral.pck" tiene que quedar en la misma carpeta.
 

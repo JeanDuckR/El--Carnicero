@@ -97,11 +97,11 @@ func on_death(e: Node) -> void:
 		writer_dead = true
 		main.progress.unlock("escritor")
 		if _alive(leader):
-			main.hud.say("Gaspar Kerrol: \"¡Kimey Pinto! No... no, no, no.\"", 6.0)
+			main.frases.di("Gaspar Kerrol: \"¡Kimey Pinto! No... no, no, no.\"", 6.0, leader.model)
 	elif e.kind == "lider":
 		leader_dead = true
 		main.progress.unlock("lider")
-		main.hud.say("Gaspar Kerrol: \"Al menos... nosotros morimos con nombre.\"", 6.0)
+		main.frases.di("Gaspar Kerrol: \"Al menos... nosotros morimos con nombre.\"", 6.0, e.model)
 
 func _alive(b: Variant) -> bool:
 	return b != null and is_instance_valid(b) and not b.dead and not b.gone
@@ -141,7 +141,8 @@ func _process(delta: float) -> void:
 			if note_t <= 0.0:
 				if _free_to_show():
 					main.suena("tension")
-					main.hud.show_note("Una hoja clavada con un cuchillo", NOTE, "rebelde")
+					main.hud.show_note("Una hoja clavada con un cuchillo", NOTE, "rebelde", "b2")
+					main.lee("b2")
 				else:
 					note_t = 0.5
 		elif started and not cine_done and main.manda() and _free_to_show() and (_alive(writer) or _alive(leader)):

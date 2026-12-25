@@ -91,12 +91,13 @@ func _despierta() -> void:
 	if kind == "lider":
 		if app <= 0.0 and not landed:
 			app = 72.0
-		_dice("Gaspar Kerrol: \"Llegaste, cerdo. Mataste a todos los que confiaron en ti. Ahora te toca a ti.\"")
+		if not main.frases.hace_poco("lider_llega"):          # si no lo acaba de decir en la escena
+			_dice("Gaspar Kerrol: \"Llegaste, cerdo. Mataste a todos los que confiaron en ti. Ahora te toca a ti.\"")
 	elif kind == "escritor":
 		main.hazards.puff(global_position + Vector3(0, 0.6, 0), 8)
 
 func _dice(t: String, seg: float = 6.0) -> void:
-	main.hud.say(t, seg)
+	main.frases.di(t, seg, model)
 
 func _grita() -> void:
 	main.play3d("res://audio/sfx/grito.mp3", global_position, 2.0)
@@ -393,6 +394,9 @@ func _face(dir: Vector3, k: float = 0.2) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), k)
 
 func _cede() -> bool:
+	return false
+
+func _rodea() -> bool:
 	return false
 
 func _sees() -> bool:

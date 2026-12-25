@@ -42,5 +42,13 @@ func en(ms: float) -> Array:
 			return [(a[1] as Vector3).lerp(b[1], k), lerp_angle(a[2], b[2], k)]
 	return [p[0][1], p[0][2]]
 
+## A qué velocidad va lo que pasó de `de` a `a`. Se mide con la hora del rastro y no con el paso de física:
+## cuando el equipo se traba, la hora salta para alcanzar a las demás pantallas y ese salto no es una carrera.
+var _antes: float = 0.0
+func velocidad(de: Vector3, a: Vector3, ms: float) -> Vector3:
+	var paso: float = (ms - _antes) / 1000.0
+	_antes = ms
+	return (a - de) / paso if absf(paso) > 0.0005 else Vector3.ZERO
+
 func limpia() -> void:
 	p.clear()

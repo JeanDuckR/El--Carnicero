@@ -15,7 +15,7 @@ const CineScript := preload("res://scripts/cine.gd")
 const ProgressScript := preload("res://scripts/progress.gd")
 const AccountScript := preload("res://scripts/account.gd")
 const EndlessScript := preload("res://scripts/endless.gd")
-const VERSION := "2.0"
+const VERSION := "2.1"
 static var boot: String = ""     # qué abrir al recargar la escena: "endless", "lobby", "dif", "historia:normal"... Vacío: la portada
 const MinigameScript := preload("res://scripts/minigame.gd")
 # cómo empieza el aviso de cada cosa que se arregla con un minijuego
@@ -31,8 +31,12 @@ var floors: Array = []
 var rumbo := Rumbo.new()       # por dónde caminan los que te persiguen
 var _grito: int = -9000        # cuándo gritó el último que te vio
 const CALMA := 45.0
+const BAJO := 32               # capa de lo que tapa solo a quien está agachado: cajas, mesas, barriles
 var calma: float = 0.0         # segundos que quedan del comienzo tranquilo; se acaba antes si alguien se aleja o dispara
 var calma_de: Vector3
+const SALA_INICIO := Rect2(0.25, 12.25, 7.0, 5.0)      # la Cámara de Carga, hasta la mitad de sus dos puertas
+var _adentro: Dictionary = {}  # jugador: todavía no sale de la sala donde empieza; mientras tanto nadie lo descubre
+var vaiven: Vaiven             # las puertas de esa sala
 var floor_rect: Dictionary = {}
 var floor_name: String = ""
 var player: CharacterBody3D
@@ -55,6 +59,7 @@ var musica: Musica
 var vigila_foco: bool = true        # al pasar a otra ventana, el juego se pone en pausa (al filmar, no)
 var quieto: bool = false         # hay un menú, una nota o un minijuego encima
 var voice: AudioStreamPlayer
+var frases: Frases            # lo que dicen los jefes en voz alta
 var sfx_cache: Dictionary = {}
 var boss_dead: bool = false
 var boss: Node = null
@@ -77,6 +82,7 @@ var calidad: Calidad
 var only_mando: bool = false
 var only_controles: bool = false
 var only_notas: bool = false
+var only_frases: bool = false
 var only_guardado: bool = false
 var only_touch: bool = false
 var only_speed: bool = false
@@ -160,10 +166,16 @@ func _ready() -> void:
 	voice.process_mode = Node.PROCESS_MODE_ALWAYS
 	voice.bus = "Voces"
 	hud.add_child(voice)
+	frases = Frases.new()
+	add_child(frases)
+	frases.setup(self)
 	hazards = Node3D.new()
 	hazards.set_script(HazardsScript)
 	add_child(hazards)
 	hazards.setup(self)
+	vaiven = Vaiven.new()
+	add_child(vaiven)
+	vaiven.setup(self)
 	huellas = Huellas.new()
 	add_child(huellas)
 	_spawn_things()
@@ -214,6 +226,9 @@ func _ready() -> void:
 			selftest = true
 		elif a == "--controles":
 			only_controles = true
+			selftest = true
+		elif a == "--frases":
+			only_frases = true
 			selftest = true
 		elif a == "--notas":
 			only_notas = true
@@ -300,9 +315,9 @@ func _ready() -> void:
 			ta.set_script(load("res://scripts/test_rig.gd"))
 			add_child(ta)
 			ta.run.call_deferred(self, anim_dir)
-		elif only_endless or only_touch or only_speed or only_memoria or only_ui or only_mando or only_controles or only_notas or only_guardado or only_coop != "":
+		elif only_endless or only_touch or only_speed or only_memoria or only_ui or only_mando or only_controles or only_notas or only_frases or only_guardado or only_coop != "":
 			var cual: String = "endless"
-			for q in [[only_ui, "ui"], [only_speed, "ritmo"], [only_memoria, "memoria"], [only_touch, "touch"], [only_notas, "notas"], [only_mando, "mando"], [only_controles, "controles"], [only_guardado, "guardado"], [only_coop != "", "coop"]]:
+			for q in [[only_ui, "ui"], [only_speed, "ritmo"], [only_memoria, "memoria"], [only_touch, "touch"], [only_notas, "notas"], [only_frases, "frases"], [only_mando, "mando"], [only_controles, "controles"], [only_guardado, "guardado"], [only_coop != "", "coop"]]:
 				if q[0]:
 					cual = q[1]
 			var t: Node = load("res://scripts/test_%s.gd" % cual).new()
@@ -417,7 +432,7 @@ func _ya_empieza() -> void:
 	if coop != null:
 		entro()
 	else:
-		hud.say("Hoy eres Javier Simpape, operario 47. Sobrevive. Lee las notas. Rescata a los prisioneros.", 6.0)
+		hud.say("Hoy eres Javier Simpape, operario 47. Lee las notas y rescata a los prisioneros. En esta sala nadie te ve: mira por las puertas antes de salir.", 8.0)
 
 func pon_dificultad(k: String, d: Dictionary) -> void:
 	dif = k
@@ -663,7 +678,7 @@ func _build_walls() -> void:
 		elif w.h != null:
 			h = float(w.h)
 			m = low_m
-			layer = 8 if h <= 1.15 else 1
+			layer = 8 | BAJO if h <= 1.15 else 1
 		var size := Vector3(r[2], h - y0, r[3])
 		var g: String = w.g
 		if g == "lab" or g == "porton" or g == "casetapuerta":
@@ -938,7 +953,6 @@ func call_suits() -> void:
 	if minions(["traje", "trajep"]) >= 4:
 		return
 	boss._todos("_dice", ["Capataz Zahir Robinson: \"¡Muchachos! Encárguense del cuarenta y siete.\"", 5.0])
-	boss._todos("_grita")
 	for s in [[13.1, 34.7, "trajep"], [16.6, 34.7, "traje"]]:
 		spawn_enemy(s[2], Vector3(s[0], 0.05, s[1]), true).alert = true
 
@@ -1082,7 +1096,14 @@ func sfx_shot(pos: Vector3, escopeta: bool = false) -> void:
 
 # ---------------------------------------------------------------- consultas
 func has_los(a: Vector3, b: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1 | Vaiven.VISTA)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+## ¿Desde esos ojos se ve a ese jugador? Agachado, también lo tapan las cajas, las mesas y los barriles.
+func a_la_vista(ojos: Vector3, pl: Node3D) -> bool:
+	if pl.get("crouching") != true:
+		return has_los(ojos, pl.global_position + Vector3(0, 1.2, 0))
+	var q := PhysicsRayQueryParameters3D.create(ojos, pl.global_position + Vector3(0, 0.75, 0), 1 | Vaiven.VISTA | BAJO)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func head_blocked(pos: Vector3) -> bool:
@@ -1122,6 +1143,26 @@ func se_nota(pl: Node) -> Vector2:
 		return Vector2(4.5, 2.0)
 	return Vector2(6.0, 1.6) if pl.get("crouching") == true else Vector2(11.0, 5.0)
 
+## Todavía no sale de la sala donde empieza la historia: ahí adentro nadie lo ve ni lo oye.
+func a_salvo(pl: Node) -> bool:
+	return not endless.on and _adentro.get(pl.get_instance_id(), false)
+
+func _mira_quien_sale() -> void:
+	for p in jugadores():
+		var k: int = p.get_instance_id()
+		var esta: bool = SALA_INICIO.has_point(Vector2(p.global_position.x, p.global_position.z))
+		if not _adentro.has(k):
+			_adentro[k] = esta
+		elif _adentro[k] and not esta:
+			_adentro[k] = false
+			calma_de = p.global_position
+
+## Quien ataca desde ahí se descubre solo. p = desde dónde.
+func se_descubre(p: Vector3) -> void:
+	for j in jugadores():
+		if a_salvo(j) and j.global_position.distance_to(p) < 1.0:
+			_adentro[j.get_instance_id()] = false
+
 ## Uno te vio y lo dice: así se sabe de dónde viene. Cada uno tiene su voz y no gritan todos a la vez.
 func grita(e: Node) -> void:
 	var ya: int = Time.get_ticks_msec()
@@ -1134,11 +1175,10 @@ func grita(e: Node) -> void:
 ## Un tiro se oye: los que están cerca van a ver.
 func ruido(p: Vector3) -> void:
 	calma = 0.0
+	se_descubre(p)
 	for e in enemies:
 		if not e.dead and e.visible and e.global_position.distance_to(p) < 11.0:
-			e.alert = true
-			e.sin_ver = minf(e.sin_ver, 0.0)
-			e.visto = p
+			e.oye(p)
 
 ## ¿Ya hay suficientes buscando a la misma presa, y más cerca?
 func sobran(e: Node) -> bool:
@@ -1149,6 +1189,37 @@ func sobran(e: Node) -> bool:
 		if o != e and o.alert and not o.dead and not o.lo_ve and not o.espera and o.presa == e.presa and o.global_position.distance_squared_to(at) < d:
 			n += 1
 	return n >= int(Rumbo.BUSCAN.get(dif, 3))
+
+## Qué número de lugar le toca entre los que atacan de cerca a la misma presa: el 0 va de frente y los demás la rodean.
+func lugar_de(e: Node) -> int:
+	var n: int = 0
+	var at: Vector3 = e.presa.global_position
+	for o in enemies:
+		if o == e:
+			break
+		if o.alert and not o.dead and not o.ranged and o.lo_ve and o.presa == e.presa and o.global_position.distance_squared_to(at) < 81.0:
+			n += 1
+	return n
+
+## Hacia qué lado se corre uno que ataca pegado a otro (1 o -1; 0 = tiene lugar). Se corre el que llegó después en la lista.
+func hueco(e: Node, dir: Vector3) -> float:
+	for o in enemies:
+		if o == e:
+			return 0.0
+		if not o.dead and not o.ranged and o.presa == e.presa and o.global_position.distance_squared_to(e.global_position) < 1.7:
+			return -1.0 if (o.global_position - e.global_position).dot(dir.rotated(Vector3.UP, PI / 2.0)) > 0.0 else 1.0
+	return 0.0
+
+## ¿Hay otro enemigo entre el que va a disparar y su blanco?
+func en_medio(e: Node, at: Vector3) -> bool:
+	var a := Vector2(e.global_position.x, e.global_position.z)
+	var b := Vector2(at.x, at.z)
+	for o in enemies:
+		if o != e and not o.dead and o.visible:
+			var p := Vector2(o.global_position.x, o.global_position.z)
+			if p.distance_squared_to(a) > 0.2 and p.distance_squared_to(b) > 0.2 and Geometry2D.get_closest_point_to_segment(p, a, b).distance_squared_to(p) < 0.16:
+				return true
+	return false
 
 # ---------------------------------------------------------------- eventos
 func wake_boss() -> void:
@@ -1392,6 +1463,13 @@ func perdio() -> void:
 		guardado.borra()
 	hud.show_over(false)
 
+## Una nota leída en voz alta.
+func lee(v: String) -> void:
+	if ResourceLoader.exists("res://audio/voces/%s.mp3" % v):
+		frases.calla()
+		voice.stream = load("res://audio/voces/%s.mp3" % v)
+		voice.play()
+
 func on_note_closed() -> void:
 	voice.stop()
 
@@ -1483,7 +1561,8 @@ func _physics_process(delta: float) -> void:
 				hud.tip_lbl.text = String(cur_tip.get("t", ""))
 			_teclas()
 		return
-	if calma > 0.0:
+	_mira_quien_sale()
+	if calma > 0.0 and not jugadores().any(a_salvo):       # empieza a correr cuando ya salieron todos
 		calma = calma - delta if jugadores().all(func(p): return p.global_position.distance_to(calma_de) < 6.0) else 0.0
 	story.tick(delta)
 	gallery.tick(delta)
@@ -1674,9 +1753,8 @@ func _act(tip: Dictionary) -> void:
 			progress.read_note(tip.i)
 			var n: Dictionary = W.notes[tip.i]
 			hud.show_note(n.t, n.s, Autores.DE_NOTA[tip.i], str(n.v) if n.v != null else "")
-			if n.v != null and ResourceLoader.exists("res://audio/voces/%s.mp3" % n.v):
-				voice.stream = load("res://audio/voces/%s.mp3" % n.v)
-				voice.play()
+			if n.v != null:
+				lee(str(n.v))
 		"cap":
 			hace("preso", [tip.i])
 		"stair":
@@ -1959,17 +2037,18 @@ func _test_progress() -> void:
 	await _frames(4)
 	await _shot("logros")
 	menus.close()
-	# modo pajero: más dificultad y tryhard al completar todo
+	# modo pajero: más dificultad, y se quita al terminar el juego en Pesadilla
 	progress.d.logros.pj = 1
 	var mhp: float = float(W.dif.normal.php)
 	start_game("normal")
 	_check("modo pajero quita vida", player.mhp == round(mhp * 0.8), str(player.mhp))
-	for a in progress.list():
-		if not a.get("keep", false) and a.id != "libre":
-			progress.d.logros.u[a.id] = 1
-	progress.d.logros.u.erase("libre")
-	progress.unlock("libre")
-	_check("logro tryhard y se apaga el modo", progress.has("tryhard") and progress.d.logros.tg == 1 and not progress.pj_on() and not progress.has("libre"))
+	var nube: Dictionary = progress.blob()
+	progress.unlock("fin_rev_dificil")
+	_check("terminar en Difícil no lo quita", progress.pj_on() and not progress.has("tryhard"))
+	progress.unlock("fin_fuga_pesadilla")
+	_check("terminar en Pesadilla sí, y los logros se quedan", progress.has("tryhard") and progress.d.logros.tg == 1 and not progress.pj_on() and progress.has("fin_rev_dificil") and progress.has("fin_fuga_pesadilla"))
+	_check("y la cuenta no lo vuelve a prender", ProgressScript.merge(nube, progress.blob()).logros.pj == 0 and ProgressScript.merge(progress.blob(), nube).logros.pj == 0)
+	_check("los finales sin ver no se cuentan", progress.list().all(func(a): return a.g != "Finales" or progress.has(a.id) or a.has("pista") or a.id.begins_with("fin_rev") or a.id.begins_with("fin_fuga")))
 	progress.toggle_pj()
 	_check("modo pajero activable después", progress.pj_on())
 	progress.queue.clear()
@@ -2320,6 +2399,13 @@ func _test_lecciones() -> void:
 ## De espaldas no te oye si vas agachado; el golpe a quien no te vio hace el doble. Y al empezar la partida casi no miran.
 func _test_sigilo() -> void:
 	_check("la partida empieza en calma", calma_de != Vector3.ZERO and CALMA > 0.0)
+	_adentro.clear()
+	player.global_position = Vector3(3.0, 0.05, 14.7)
+	await _wait(3)
+	_check("en la sala del comienzo nadie te descubre", a_salvo(player) and se_ve_la_sala())
+	player.global_position = Vector3(5.0, 0.05, 11.0)
+	await _wait(3)
+	_check("al salir por primera vez, ya pueden", not a_salvo(player))
 	for q in enemies:
 		q.process_mode = Node.PROCESS_MODE_DISABLED
 	var e = enemies[3]
@@ -2357,6 +2443,9 @@ func _test_sigilo() -> void:
 	e.transform = de
 	for q in enemies:
 		q.process_mode = Node.PROCESS_MODE_INHERIT
+
+func se_ve_la_sala() -> bool:
+	return vaiven.visible and vaiven.hojas.size() == 4
 
 ## La escena que abre la historia: que empiece, que pase por todos sus momentos y que deje el mapa como estaba.
 func _test_inicio() -> void:
@@ -2411,7 +2500,7 @@ func _run_selftest() -> void:
 	var e = enemies[0]
 	var hp_base: float = e.hp
 	start_game("dificil")
-	_check("dificultad dificil", is_equal_approx(e.hp, hp_base * 1.25) and player.mhp == 100.0, "vida enemigo %.2f->%.2f" % [hp_base, e.hp])
+	_check("dificultad dificil", is_equal_approx(e.hp, hp_base * float(W.dif.dificil.hp)) and player.mhp == 100.0, "vida enemigo %.2f->%.2f" % [hp_base, e.hp])
 	var x0: float = player.global_position.x
 	for i in range(60):
 		player.velocity.x = 3.0

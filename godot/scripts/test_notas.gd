@@ -43,8 +43,9 @@ func run(m: Node) -> void:
 		vistos[de] = true
 		main._act({"k": "note", "i": i})
 		await _mira_nota(de, main.W.notes[i].v != null)
-	main.hud.show_note("Una hoja clavada con un cuchillo", main.attic.NOTE, "rebelde")
-	await _mira_nota("rebelde", false)
+	main.hud.show_note("Una hoja clavada con un cuchillo", main.attic.NOTE, "rebelde", "b2")
+	main.lee("b2")
+	await _mira_nota("rebelde", true)
 	Ajustes.pon("caricaturas", false)
 	main._act({"k": "note", "i": 0})
 	await _espera(0.2)

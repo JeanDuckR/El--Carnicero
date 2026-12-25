@@ -175,6 +175,7 @@ func todos_listos() -> bool:
 
 ## Red avisa que cambió la lista de gente (entró uno, volvió, o cambió de aspecto).
 func gente() -> void:
+	_dicho_yo = []                     # quien entra o vuelve tiene que verme ya, aunque esté quieto
 	por_id.clear()
 	for i in red.otros():
 		var q: Dictionary = red.jugadores[i]
@@ -351,7 +352,8 @@ func _mundo() -> void:
 
 # estado de un enemigo que se ve
 func _marcas(e: Node) -> int:
-	return (1 if e.alert else 0) | (2 if e.model.frozen else 0) | (4 if e.frozen > 0.0 else 0) | (8 if e.burn > 0 else 0) | (16 if e.slowed > 0 else 0)
+	return (1 if e.alert else 0) | (2 if e.model.frozen else 0) | (4 if e.frozen > 0.0 else 0) | (8 if e.burn > 0 else 0) | (16 if e.slowed > 0 else 0) \
+		| (32 if e.sospecha > 0.12 else 0) | (64 if e.alert and not e.lo_ve else 0)
 
 func _marca(e: Node, f: int) -> void:
 	e.alert = f & 1 != 0
@@ -360,6 +362,8 @@ func _marca(e: Node, f: int) -> void:
 	e.frozen = 1.0 if f & 4 else 0.0
 	e.burn = 2 if f & 8 else 0
 	e.slowed = 2 if f & 16 else 0
+	e.sospecha = 0.5 if f & 32 else 0.0
+	e.lo_ve = f & 64 == 0
 
 ## Cuenta lo que cambió en la historia desde la última vez: puertas, objetos, misiones, monedas.
 func cuenta_ya() -> void:
@@ -443,17 +447,18 @@ func elige_presa(e: Node) -> void:
 			e.model.look = mejor
 
 func _sirve(j: Node) -> bool:
-	return not j.dead and (j == main.player or not (j.escondido or j.ausente()))
+	return not j.dead and not main.a_salvo(j) and (j == main.player or not (j.escondido or j.ausente()))
 
 # ---------------------------------------------------------------- lo que hace un invitado con los enemigos
 ## Un enemigo que mueve el anfitrión.
-func mueve(e: Node, delta: float) -> void:
+func mueve(e: Node, _delta: float) -> void:
 	if e.dead or main.cine.active:
 		return
-	var r: Array = e.rastro.en(ahora(red.host_id) - ATRASO)
+	var hora: float = ahora(red.host_id) - ATRASO
+	var r: Array = e.rastro.en(hora)
 	if r.is_empty():
 		return
-	var v: Vector3 = (r[0] - e.position) / delta
+	var v: Vector3 = e.rastro.velocidad(e.position, r[0], hora)
 	v.y = 0.0
 	e.position = Vector3(r[0].x, 0.0, r[0].z)
 	e.rotation.y = r[1]

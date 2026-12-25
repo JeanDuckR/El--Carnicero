@@ -148,26 +148,31 @@ func weapons_for_sale() -> Array:
 func list() -> Array:
 	var L: Array = []
 	var fin := [["fuga", "La fuga", "🚪", "Escapa sin liberar a 4 humanos y sin matarlos a todos"], ["rev", "La revolución", "✊", "Libera a 4 o más humanos y escapa con ellos"], ["car", "El carnicero", "🔪", "Mata a los humanos y a sus líderes antes de escapar"]]
-	for f in fin:
+	for i in range(fin.size()):
+		var f: Array = fin[i]
+		var visto: bool = ["facil", "normal", "dificil", "pesadilla"].any(func(q): return has("fin_%s_%s" % [f[0], q]))
 		for k in ["facil", "normal", "dificil", "pesadilla"]:
 			var dn: String = main.W.dif[k].n
 			L.append({"id": "fin_%s_%s" % [f[0], k], "n": "%s · %s" % [f[1], dn], "ic": f[2], "d": "%s (dificultad %s)." % [f[3], dn], "g": "Finales"})
-	L.append({"id": "playa", "n": "Vacaciones", "ic": "🏖", "d": "Escapa sin liberar a nadie y llega a la playa.", "g": "Finales"})
+			if not visto:                          # quien ya vio ese final sabe de qué se trata: en las otras dificultades se lo dice
+				L[-1]["tapado"] = "Final %d de 3 · %s" % [i + 1, dn]
+				L[-1]["pista"] = "La historia puede terminar de varias formas. Encuentra esta en %s." % dn
+	L.append({"id": "playa", "n": "Vacaciones", "ic": "🏖", "d": "Escapa sin liberar a nadie y llega a la playa.", "g": "Finales", "pista": "Hay un final después de un final."})
 	L.append({"id": "notas", "n": "Archivista", "ic": "📜", "d": "Lee todas las notas de la fábrica (se suman entre partidas).", "g": "Exploración", "pr": [mini(main.W.notes.size(), d.notas.size()), main.W.notes.size()]})
 	L.append({"id": "speed", "n": "Speedrun", "ic": "⏱", "d": "Termina el juego en menos de 12 minutos de juego.", "g": "Desafíos"})
-	L.append({"id": "manos", "n": "Manos limpias", "ic": "🕊", "d": "Escapa sin matar a ningún humano (el capataz y los trajeados no cuentan).", "g": "Desafíos"})
+	L.append({"id": "manos", "n": "Manos limpias", "ic": "🕊", "d": "Escapa sin matar a ningún humano (los jefes y los trajeados no cuentan).", "g": "Desafíos"})
 	L.append({"id": "libre", "n": "Libertador", "ic": "🔓", "d": "Libera a todos los prisioneros en una sola partida.", "g": "Desafíos"})
 	L.append({"id": "coop", "n": "Somos dos", "ic": "👥", "d": "Termina el juego en cooperativo.", "g": "Desafíos"})
-	L.append({"id": "capataz", "n": "Fin del turno", "ic": "🐗", "d": "Derrota al capataz.", "g": "Jefes"})
-	L.append({"id": "escritor", "n": "Fin del diario", "ic": "📖", "d": "Rompe todas las páginas del escritor y derrótalo.", "g": "Jefes"})
-	L.append({"id": "lider", "n": "Sin nombre", "ic": "💀", "d": "Derrota a Gaspar Kerrol, el líder humano.", "g": "Jefes"})
+	L.append({"id": "capataz", "n": "Fin del turno", "ic": "🐗", "d": "Derrota al capataz.", "g": "Jefes", "pista": "Alguien manda en esta fábrica."})
+	L.append({"id": "escritor", "n": "Fin del diario", "ic": "📖", "d": "Rompe todas las páginas del escritor y derrótalo.", "g": "Jefes", "pista": "No todo lo que hiciste quedó sin anotar."})
+	L.append({"id": "lider", "n": "Sin nombre", "ic": "💀", "d": "Derrota a Gaspar Kerrol, el líder humano.", "g": "Jefes", "pista": "Hay quien espera para cobrarte lo que hiciste."})
 	var w: Array = weapons_for_sale()
 	L.append({"id": "arsenal", "n": "Arsenal", "ic": "🗡", "d": "Compra todas las armas de la tienda (se suman entre partidas).", "g": "Colección", "pr": [w.filter(func(k): return d.logros.st.armas.has(k)).size(), w.size()]})
 	L.append({"id": "mini", "n": "Manos firmes", "ic": "🔧", "d": "Completa 15 minijuegos.", "g": "Colección", "pr": [mini(15, d.logros.st.mg), 15]})
 	L.append({"id": "muertes", "n": "Plato del día", "ic": "🍖", "d": "Muere 10 veces.", "g": "Colección", "pr": [mini(10, d.logros.st.muertes), 10]})
 	L.append({"id": "cuadro", "n": "No debiste mirar", "ic": "🖼", "d": "Mira fijamente un cuadro grotesco hasta que te mire de vuelta.", "g": "Secretos", "sec": true})
 	L.append({"id": "pajero", "n": "Eres un pajero", "ic": "🫣", "d": "Quédate 5 minutos mirando a las monas chinas.", "g": "Secretos", "sec": true, "keep": true})
-	L.append({"id": "tryhard", "n": "Eres un pajero y un tryhard", "ic": "👑", "d": "Pásate el modo pajero en todas las dificultades y completa todos los logros en ese modo.", "g": "Secretos", "sec": true, "keep": true})
+	L.append({"id": "tryhard", "n": "Eres un pajero y un tryhard", "ic": "👑", "d": "Termina el juego en Pesadilla con el modo pajero puesto.", "g": "Secretos", "sec": true, "keep": true})
 	return L
 
 static func icon_of(a: Dictionary) -> String:
@@ -191,18 +196,16 @@ func unlock(id: String) -> bool:
 	d.logros.u[id] = int(Time.get_unix_time_from_system() * 1000.0)
 	save()
 	toast(a)
-	_check_all()
+	_check_pj()
 	return true
 
-# modo pajero completo: tryhard, se reinicia todo menos los 2 logros del modo y se apaga
-func _check_all() -> void:
-	if not d.logros.pj:
+## Terminar el juego en Pesadilla (con cualquier final) quita el modo pajero. Los logros ganados se quedan. El castigo borró los de antes,
+## así que si hay un final en Pesadilla se ganó con el modo puesto. La "era" nueva hace que la cuenta no lo vuelva a prender.
+func _check_pj() -> void:
+	if not d.logros.pj or not ["fuga", "rev", "car"].any(func(f): return has("fin_%s_pesadilla" % f)):
 		return
-	for a in list():
-		if not a.get("keep", false) and not has(a.id):
-			return
 	d.logros.u["tryhard"] = int(Time.get_unix_time_from_system() * 1000.0)
-	_wipe()
+	d.era += 1
 	d.logros.pj = 0
 	d.logros.tg = 1
 	d.logros.pjOn = 0
@@ -234,7 +237,8 @@ func greet() -> void:
 	if d.get("nuevo", 0):
 		d["nuevo"] = 0
 		_write()
-		toast(_find("pajero"), "Perdiste todo tu progreso. Ahora tienes la etiqueta \"PAJERO\" y más dificultad. Completa todos los logros para quitártela.")
+		toast(_find("pajero"), "Perdiste todo tu progreso. Ahora tienes la etiqueta \"PAJERO\" y más dificultad. Termina el juego en Pesadilla para quitártela.")
+	_check_pj()                            # quien ya lo había terminado antes de que bastara con eso
 
 func pj_on() -> bool:
 	return bool(d.logros.pj) or (bool(d.logros.tg) and bool(d.logros.pjOn))

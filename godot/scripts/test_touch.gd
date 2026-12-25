@@ -322,6 +322,8 @@ func _test() -> void:
 	_check(main.menus.kind == "inicio", "atrás sale de los ajustes")
 	main.menus.close()
 	# muerte en la historia
+	main.guardado.borra()                 # sin partida guardada: con ella, el botón sería "Seguir desde lo guardado"
+	main.guardado.falta = 99.0
 	p.hurt(99999.0, p.global_position + Vector3(0, 0, 2))
 	await _wait(10)
 	var otra_vez: Button = main.hud.over_botones.get_child(0)

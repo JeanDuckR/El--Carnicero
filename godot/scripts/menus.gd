@@ -197,7 +197,7 @@ func _empieza(k: String) -> void:
 func difficulty() -> void:
 	Inicio.adelanta()
 	var vb: VBoxContainer = _portada("dif")
-	var desc := {"facil": "150 de vida · enemigos flojos", "normal": "100 de vida", "dificil": "Enemigos más fuertes y rápidos", "pesadilla": "75 de vida · si caes, empiezas de cero"}
+	var desc := {"facil": "150 de vida · enemigos flojos", "normal": "100 de vida", "dificil": "Enemigos más fuertes y rápidos", "pesadilla": "80 de vida · si caes, empiezas de cero"}
 	var ico := {"facil": "corazon", "normal": "c_cerdo", "dificil": "craneo", "pesadilla": "llama"}
 	for k in ["facil", "normal", "dificil", "pesadilla"]:
 		var b: Button = Ui.carta(vb, ico[k], main.W.dif[k].n, desc[k], Vector2(480, 60), _empieza.bind(k))
@@ -463,7 +463,7 @@ func achievements() -> void:
 	Ui.barra(av, float(got) / L.size(), 420.0, 14.0)
 	Ui.texto(av, "%d de %d" % [got, L.size()], 18, Ui.ORO, "fuerte")
 	if pr.d.logros.pj:
-		_label(vb, "MODO PAJERO ACTIVO: más dificultad en todos los modos. Para quitártelo, completa todos los logros.", 14, Color(1.0, 0.62, 0.80))
+		_label(vb, "MODO PAJERO ACTIVO: más dificultad en todos los modos. Para quitártelo, termina el juego en Pesadilla.", 14, Color(1.0, 0.62, 0.80))
 	elif pr.d.logros.tg:
 		_button(vb, "🫣 Modo pajero (etiqueta y dificultad extra): %s" % ("ACTIVADO" if pr.d.logros.pjOn else "DESACTIVADO"), func():
 			pr.toggle_pj()
@@ -483,16 +483,17 @@ func achievements() -> void:
 			list.add_child(grid)
 		var u: bool = pr.has(a.id)
 		var hidden: bool = a.get("sec", false) and not u
+		var velado: bool = a.has("pista") and not u          # cuenta algo de la historia: hasta ganarlo solo se ve la pista
 		var c: PanelContainer = Ui.panel(grid, Ui.lisa(Color(0.24, 0.11, 0.075, 0.85) if u else Color(0.04, 0.03, 0.028, 0.55), Color(0.72, 0.43, 0.20, 0.8) if u else Color(0.30, 0.25, 0.22, 0.6), 1, Vector2(10, 7), 5))
 		c.custom_minimum_size = Vector2(432, 78)
 		var h: HBoxContainer = Ui.fila(c, 12)
-		var ic: TextureRect = Ui.ver_icono(h, "duda" if hidden else pr.icon_of(a), 54, Color.WHITE if u else Color(0.36, 0.33, 0.31))
+		var ic: TextureRect = Ui.ver_icono(h, "duda" if hidden or velado else pr.icon_of(a), 54, Color.WHITE if u else Color(0.36, 0.33, 0.31))
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var v: VBoxContainer = Ui.pila(h, 0)
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		Ui.texto(v, "???" if hidden else a.n, 17, Ui.HUESO if u else Color(0.72, 0.66, 0.59), "fuerte")
-		var det: String = "Logro secreto." if hidden else String(a.d)
+		Ui.texto(v, "???" if hidden else (a.get("tapado", "???") if velado else a.n), 17, Ui.HUESO if u else Color(0.72, 0.66, 0.59), "fuerte")
+		var det: String = "Logro secreto." if hidden else String(a.pista if velado else a.d)
 		if a.get("later", false) and not hidden and not u:
 			det += " (Más adelante en esta versión)"
 		var l: Label = Ui.texto(v, det, 13, Ui.APAGADO if u else Color(0.55, 0.49, 0.44))

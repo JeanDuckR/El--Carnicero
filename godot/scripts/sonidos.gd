@@ -27,7 +27,7 @@ const TABLA := {
 	"agua_corre": [1, -7.0, 0.03, 6.0], "alarma": [1, -6.0, 0.0, 11.0],
 	# escenas
 	"pitido_control": [1, -17.0, 0.0, 4.0], "porton_corre": [1, -8.0, 0.0, 6.0], "porton_empuja": [1, -7.0, 0.0, 6.0], "porton_cierra": [1, -3.0, 0.0, 6.0], "furgon": [1, -7.0, 0.0, 6.0],
-	"frena": [1, -10.0, 0.0, 6.0], "puerta_abre": [1, -9.0, 0.0, 5.0], "puerta_cierra": [1, -5.0, 0.0, 5.0], "apagon": [1, -5.0, 0.0, 6.0], "lampara_muere": [1, -9.0, 0.05, 6.0],
+	"frena": [1, -10.0, 0.0, 6.0], "puerta_abre": [1, -9.0, 0.0, 5.0], "puerta_cierra": [1, -5.0, 0.0, 5.0], "vaiven_abre": [2, -9.0, 0.05, 4.0], "vaiven_bate": [2, -10.0, 0.05, 4.0], "apagon": [1, -5.0, 0.0, 6.0], "lampara_muere": [1, -9.0, 0.05, 6.0],
 	# minijuegos y lecciones
 	"mini_acierto": [1, -13.0, 0.0, 4.0], "mini_bien": [1, -10.0, 0.0, 4.0],
 }

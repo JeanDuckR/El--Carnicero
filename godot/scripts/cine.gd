@@ -3,7 +3,7 @@ extends Node3D
 ## Tiempos, cámaras y textos copiados de boss.js, cine21.js y ending18.js del juego original.
 ## Los ángulos originales miran a +Z; aquí los modelos miran a -Z, por eso se suma PI.
 
-const DURATION := {"inicio": Inicio.MARCAS.fin, "jefes": 7.2, "llegada": 14.4, "muerte": 4.8, "fuga": 9.6, "revolucion": 12.5, "carnicero": 11.2, "creditos": 46.0, "playa": 70.0, "noticias": Noticias.DURA}
+const DURATION := {"inicio": Inicio.MARCAS.fin, "jefes": 9.0, "llegada": 18.8, "muerte": 7.2, "fuga": 9.6, "revolucion": 12.5, "carnicero": 11.2, "creditos": 46.0, "playa": 70.0, "noticias": Noticias.DURA}
 const FOV := 75.0
 const COMPARTIDAS := ["inicio", "llegada", "muerte", "jefes"]      # entre varios las ven todos a la vez y las corta el anfitrión
 const CUTP1 := [Vector2(13.25, 30.75), Vector2(12.9, 33.6), Vector2(11.48, 35.25)]
@@ -13,6 +13,8 @@ const CREDITOS := [["t", "CARNE DE CORRAL"], ["s", "Carnicería La Matanza S.A."
 	["h", "VOCES"], ["n", "Kimey Pinto"], ["n", "Gaspar Kerrol"], ["n", "Valentino Torres"], ["n", "Zahir Robinson"], ["n", "Alonso Menz"], ["n", "Benjamín Pérez"], ["n", "Javier Simpape"], ["n", "Alonso Pezuña"], ["n", "Damián Quiroz"],
 	["h", "PROGRAMACIÓN, ARTE Y SONIDO"], ["n", "JeanDuckR con Claude"],
 	["h", "MÚSICA DEL MENÚ"], ["n", "«Balefire», de Scott Buckley"], ["p", "Licencia CC BY 4.0 · www.scottbuckley.com.au"], ["h", "GRACIAS POR JUGAR"], ["p", "Ningún cerdo fue procesado durante la realización de este juego."], ["f", "FIN"]]
+const AMENAZA := 13.5         # en la llegada, cuándo empieza «¿Creíste que te ibas a ir...?»
+const ALZA := AMENAZA + 1.6   # y cuándo levanta la cuchilla: «¡Cuarenta y siete!»
 const SIGUE := ["inicio", "llegada", "muerte", "jefes"]      # después de estas se sigue jugando
 const PASILLO := Vector2(26.6, 6.5)      # dónde espera la cámara en los créditos del carnicero
 
@@ -170,6 +172,12 @@ func _calla() -> void:
 			var tw: Tween = p.create_tween()
 			tw.tween_property(p, "volume_db", -60.0, 0.2)
 			tw.tween_callback(p.queue_free)
+	main.frases.calla()
+
+## Una frase con voz. Si la escena se saltó, no se dice.
+func frase(k: String, at: float, quien: Rig) -> void:
+	if once("voz_" + k, at) and not mudo:
+		main.frases.suena(k, quien)
 
 ## Un sonido de sonidos.gd.
 func son(n: String, db: float = 0.0, tono: float = 1.0) -> void:
@@ -237,8 +245,8 @@ func skip() -> void:
 	elif active and t >= 0.4:
 		_calla()
 		mudo = true
-		if kind == "llegada" and t < 12.9:
-			t = 12.9
+		if kind == "llegada" and t < DURATION.llegada - 1.5:
+			t = DURATION.llegada - 1.5
 		else:
 			t = DURATION[kind]
 
@@ -558,7 +566,7 @@ func _boss_pose() -> Array:
 		var p2: Array = _path(CUTP2, (t - 10.35) / 2.65)
 		return [p2[0], p2[1], p2[2], true, false, 0.0]
 	var pp: Vector3 = main.player.global_position
-	return [13.3, 28.8, atan2(pp.x - 13.3, pp.z - 28.8), false, false, minf(1.0, (t - 13.0) / 0.6)]
+	return [13.3, 28.8, atan2(pp.x - 13.3, pp.z - 28.8), false, false, minf(1.0, (t - ALZA) / 0.6)]
 
 func _arrival(delta: float) -> void:
 	var vz: float = 44.0 if t < 1.2 else (44.0 - 12.5 * _eo((t - 1.2) / 3.0) if t < 4.2 else 31.5)
@@ -585,9 +593,11 @@ func _arrival(delta: float) -> void:
 		son("porton_cierra")
 	if once("traba", 10.0):
 		play_sound(main._stream("res://audio/sfx/mini_candado.wav"), -7.0)
-	if once("line", 11.0):
-		main.play3d("res://audio/sfx/bufido.mp3", main.boss.position, 6.0)
-	if once("filo", 13.05):
+	frase("jefe_nadie", 10.4, main.boss.model)
+	if once("line", 13.0):
+		main.play3d("res://audio/sfx/bufido.mp3", main.boss.position, 2.0)
+	frase("jefe_intro", AMENAZA, main.boss.model)
+	if once("filo", ALZA + 0.05):
 		play_sound(main._stream("res://audio/sfx/saca_filo.wav"), -8.0)
 	van_door.rotation.y = 0.0 if t < 4.6 else (-(t - 4.6) / 0.4 * 1.15 if t < 5.0 else (-1.15 if t < 5.7 else (-1.15 + (t - 5.7) / 0.35 * 1.15 if t < 6.05 else 0.0)))
 	_bar(t < 6.3)
@@ -611,7 +621,7 @@ func _arrival(delta: float) -> void:
 			b.model.hold("cerdo_alzar", false)
 		else:
 			b.model.stop()
-	sub_lbl.text = "El capataz Zahir Robinson: \"Nadie sale de aquí sin mi permiso.\"" if t > 9.8 and t < 11.0 else ("El capataz Zahir Robinson: \"¿Creíste que te ibas a ir, cuarenta y siete? Esta fábrica es mía.\"" if t >= 11.0 else "")
+	sub_lbl.text = "El capataz Zahir Robinson: \"Nadie sale de aquí sin mi permiso.\"" if t > 10.4 and t < 13.0 else ("El capataz Zahir Robinson: \"¿Creíste que te ibas a ir, cuarenta y siete? Esta fábrica es mía.\"" if t >= AMENAZA else "")
 	if t < 4.4:
 		var q: float = _ss(t / 4.4)
 		_camera(Vector3(12.45 + 0.45 * q, 1.45 + 0.1 * q, 26.2 + 0.3 * q), Vector3(15, 1.3, clampf(vz - 0.8, 30.8, 37.5)), FOV, 0.012)
@@ -623,7 +633,7 @@ func _arrival(delta: float) -> void:
 		var q2: float = _ss((t - 8.3) / 1.9)
 		_camera(Vector3(15.6 + 0.5 * q2, 1.7, 39.8 - 0.9 * q2), Vector3((bx + 14.6) / 2.0 + 0.55 * q2, 1.55, 35.4), FOV * (1.0 - 0.12 * q2), 0.012)
 	else:
-		var q3: float = _ss((t - 10.35) / 4.05)
+		var q3: float = _ss((t - 10.35) / 8.45)
 		_camera(Vector3(12.35 + 0.35 * q3, 1.55 + 0.25 * q3, 25.3 + 1.75 * q3), Vector3(bx, 1.85 + 0.35 * q3, bz), FOV, 0.012)
 
 # ---------------------------------------------------------------- 2) muerte del capataz
@@ -638,8 +648,10 @@ func _death() -> void:
 		bolt(0.7)
 	if once("flash", 1.6):
 		bolt_rect.color.a = 0.6
-	var ang: float = boss_angle + 0.35 + t * 0.42
-	var want: float = 3.4 - 0.5 * _ss(t / 4.8)
+	frase("jefe_muere", 0.9, main.boss.model)
+	sub_lbl.text = "El capataz Zahir Robinson: \"La fábrica... nunca... se detiene.\"" if t > 0.9 and t < 6.9 else ""
+	var ang: float = boss_angle + 0.35 + t * 0.30
+	var want: float = 3.4 - 0.5 * _ss(t / 7.2)
 	var from := Vector3(boss_center.x, 1.4, boss_center.z)
 	var dir := Vector3(sin(ang), 0, cos(ang))
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * want, 1 | 8)
@@ -690,6 +702,7 @@ func _start_attic() -> void:
 func _face_to(n: Node3D, at: Vector3) -> void:
 	n.rotation.y = atan2(-(at.x - n.global_position.x), -(at.z - n.global_position.z))
 
+const CALLA_L := 7.4          # cuándo termina de hablar Gaspar y la cámara vuelve al jugador
 func _attic(_delta: float) -> void:
 	var es: Variant = fx.es
 	var li: Variant = fx.li
@@ -700,6 +713,10 @@ func _attic(_delta: float) -> void:
 	if li != null and once("drop", 2.75):
 		li.app = 72.0
 		bolt(0.8)
+	if li != null:
+		frase("lider_llega", 3.15, li.model)
+	elif once("corta", 2.7):
+		t += CALLA_L - 5.6                    # nadie habla: el resto dura lo de siempre
 	if es != null and t < 2.7:
 		var k: float = _ss(t / 2.7)
 		var rel: Vector3 = fx.c1 - es.global_position
@@ -712,12 +729,12 @@ func _attic(_delta: float) -> void:
 	var at: Vector3 = fx.c2 if li != null else fx.c1
 	fx["head"] = lerpf(fx.get("head", who.model.head().y), who.model.head().y - 0.15, 0.3)      # sigue la caída sin copiar cada cabeceo
 	var head := Vector3(who.global_position.x, fx.head, who.global_position.z)
-	if t < 5.6 or fx.lejos:
-		var k2: float = _ss((t - 2.7) / 2.9)
+	if t < CALLA_L or fx.lejos:
+		var k2: float = _ss((t - 2.7) / (CALLA_L - 2.7))
 		_camera(Vector3(lerpf(at.x, who.global_position.x, 0.12 * k2), 0.8 + 0.3 * k2, lerpf(at.z, who.global_position.z, 0.12 * k2)), head, FOV * 0.85)
-		sub_lbl.text = "Gaspar Kerrol: \"Llegaste, cerdo. Mataste a todos los que confiaron en ti. Ahora te toca a ti.\"" if li != null and t >= 2.75 else ""
+		sub_lbl.text = "Gaspar Kerrol: \"Llegaste, cerdo. Mataste a todos los que confiaron en ti. Ahora te toca a ti.\"" if li != null and t >= 3.15 else ""
 	else:
-		var k3: float = _ss((t - 5.6) / 1.6)
+		var k3: float = _ss((t - CALLA_L) / 1.6)
 		var eye: Vector3 = fx.eye
 		var ahead := Vector3(-sin(fx.yaw), 0, -cos(fx.yaw)) * 4.0
 		_camera(Vector3(at.x, 1.1, at.z).lerp(eye, k3), head.lerp(eye + ahead, k3), FOV * (0.85 + 0.15 * k3))

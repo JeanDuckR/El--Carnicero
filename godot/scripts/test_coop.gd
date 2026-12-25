@@ -211,15 +211,18 @@ func _historia_1() -> void:
 		await _pasos(40)
 		await _junta("camino", Coop.cod(p.global_position))
 	else:
-		var rapido: float = 0.0
+		var ritmos: Array = []
 		var pasea: bool = false
 		for i in range(80):
 			await get_tree().physics_frame
-			rapido = maxf(rapido, cp.velocity.length())
+			if cp.velocity.length() > 0.5:
+				ritmos.append(cp.velocity.length())
 			pasea = pasea or cp.model._moving
 		var alla: Vector3 = _v(await _junta("camino"))
 		_ve(_cerca(cp.global_position, alla, 0.15), "el compañero termina donde está de verdad", [cp.global_position, alla])
-		_ve(rapido > 2.0 and rapido < 6.5, "camina a la velocidad de verdad", rapido)
+		ritmos.sort()                  # la del medio: si el equipo se traba, algún paso suelto se pone al día de un salto
+		var ritmo: float = 0.0 if ritmos.is_empty() else ritmos[ritmos.size() / 2]
+		_ve(ritmo > 2.0 and ritmo < 6.5, "camina a la velocidad de verdad", ritmo)
 		_ve(pasea, "mueve las piernas al caminar")
 	# --- mirarse y pegarle al aire
 	await _junta("frente")
@@ -616,7 +619,7 @@ func _endless_1() -> void:
 	_quieta()
 	_ve(await _sin_monedas(), "las monedas que quedaron en el piso vuelan hasta los jugadores", main.coin_nodes.size())
 	await _junta("recogidas")
-	await _pasos(10)
+	await get_tree().create_timer(1.5, true).timeout                 # el aviso de la última moneda tarda en llegar si el equipo va lento
 	_ve(p.coins == int(await _junta("bolsa", p.coins)), "los dos terminan la oleada con las mismas monedas", p.coins)
 	await _junta("cajas")
 	if not _host():
