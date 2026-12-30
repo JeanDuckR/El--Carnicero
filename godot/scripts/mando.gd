@@ -198,7 +198,7 @@ func _input(ev: InputEvent) -> void:
 
 # flechas y Enter en los menús
 func _tecla(ev: InputEventKey) -> void:
-	if menu == "" or get_viewport().gui_get_focus_owner() is LineEdit:
+	if menu == "" or _texto(get_viewport().gui_get_focus_owner()):
 		return
 	if FLECHAS.has(ev.physical_keycode):
 		flechas = true
@@ -386,10 +386,13 @@ func _raices() -> Array:
 		"pausa": return [main.hud.pause_panel] + ([t.b_pause] if t != null else [])
 	return [main.menus.box] if main.menus.box != null else []
 
+static func _texto(n) -> bool:
+	return n is LineEdit or n is TextEdit
+
 func _junta(n: Node, out: Array) -> void:
 	if n.is_queued_for_deletion() or (n is CanvasItem and not n.visible):
 		return
-	if n is BaseButton or n is LineEdit or n is Ui.Perilla:
+	if n is BaseButton or _texto(n) or n is Ui.Perilla:
 		out.append(n)
 		return
 	for c in n.get_children():
@@ -545,7 +548,7 @@ func mueve(d: Vector2) -> void:
 func elige() -> void:
 	if not is_instance_valid(sel):
 		_primero()
-	elif sel is LineEdit:
+	elif _texto(sel):
 		sel.grab_focus()
 	elif sel is Ui.Perilla:
 		if not sel.opciones.is_empty():
@@ -558,7 +561,7 @@ func elige() -> void:
 
 func _en_menu(b: String) -> void:
 	var fo: Control = get_viewport().gui_get_focus_owner()
-	if fo is LineEdit:                      # escribiendo: primero se sale del cuadro de texto
+	if _texto(fo):                      # escribiendo: primero se sale del cuadro de texto
 		if b in ["A", "B"]:
 			fo.release_focus()
 		return

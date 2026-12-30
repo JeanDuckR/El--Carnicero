@@ -10,7 +10,7 @@ boot_splash/bg_color=Color(0.03, 0.01, 0.01, 1)
 boot_splash/show_image=true
 boot_splash/image="res://arte/ui/arranque.png"
 boot_splash/stretch_mode=4
-run/main_scene="res://carga.tscn"
+run/main_scene="res://arranque.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.4", "GL Compatibility")
 

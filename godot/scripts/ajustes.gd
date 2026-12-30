@@ -6,7 +6,7 @@ class_name Ajustes
 const CANALES := {"musica": "Musica", "efectos": "Efectos", "voces": "Voces"}
 const FABRICA := {
 	"general": 100, "musica": 100, "efectos": 100, "voces": 100,
-	"completa": false, "calidad": "auto", "vision": 78, "temblor": 100, "destellos": true, "letra": 100, "caricaturas": true, "fps": false,
+	"completa": false, "calidad": "auto", "vision": 78, "temblor": 100, "destellos": true, "letra": 100, "caricaturas": true, "fps": false, "actualiza": true,
 	"raton": 100, "mando": 100, "dedo": 100, "invertir": false, "fijar": false, "apuntar": true, "vibrar": true, "botones": 100,
 	"nombre": "",                 # con el que se entra a las salas
 	"ensena": true, "lecciones": 0,      # tarjetas que explican los controles, y cuáles ya se aprendieron (leccion.gd)
@@ -151,7 +151,8 @@ static func lista(pestana: String, celular: bool, con_mando: bool) -> Array:
 			out.append_array([["calidad", "Calidad gráfica", "o", [["auto", "Automática"], ["patata", "Patata"], ["baja", "Baja"], ["media", "Media"], ["alta", "Alta"]]],
 				["vision", "Campo de visión", "n", 60, 100, 2, "°"], ["temblor", "Temblor de cámara", "n", 0, 100, 10, " %"],
 				["destellos", "Destellos fuertes", "o", si_no], ["letra", "Tamaño de los textos", "n", 80, 150, 10, " %"],
-				["caricaturas", "Caricatura del autor al leer una nota", "o", si_no], ["fps", "Mostrar los FPS", "o", si_no]])
+				["caricaturas", "Caricatura del autor al leer una nota", "o", si_no], ["fps", "Mostrar los FPS", "o", si_no],
+				["actualiza", "Bajar arreglos chicos por internet", "o", si_no]])
 			return out
 		"controles":
 			var out: Array = []

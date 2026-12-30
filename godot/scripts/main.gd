@@ -15,7 +15,7 @@ const CineScript := preload("res://scripts/cine.gd")
 const ProgressScript := preload("res://scripts/progress.gd")
 const AccountScript := preload("res://scripts/account.gd")
 const EndlessScript := preload("res://scripts/endless.gd")
-const VERSION := "2.1"
+const VERSION := "2.2"
 static var boot: String = ""     # qué abrir al recargar la escena: "endless", "lobby", "dif", "historia:normal"... Vacío: la portada
 const MinigameScript := preload("res://scripts/minigame.gd")
 # cómo empieza el aviso de cada cosa que se arregla con un minijuego
@@ -2277,6 +2277,36 @@ func _test_accounts() -> void:
 	await _wait(30)
 	await account.auth(false, user, pass2)
 	_check("entrar con la nueva", account.logged())
+	menus.ajustes()
+	var bz = menus.buzon
+	bz.tipo = "resena"
+	bz.abre()
+	await bz.manda()
+	_check("sugerencia vacía no sale", bz.salio == false and menus.fields.has("buzon"))
+	menus.fields["buzon"].text = "Me gustó mucho, ñandú <b>5</b>"
+	menus.fields["buzon"].text_changed.emit()
+	await _frames(3)
+	await _shot("buzon")
+	await bz.manda()
+	_check("enviar reseña firmada", bz.salio, bz.dice)
+	bz.tipo = "error"
+	bz.firma = false
+	bz.borrador = "x".repeat(900)
+	bz.abre()
+	_check("el texto se corta en el tope", bz.borrador.length() == bz.TOPE, str(bz.borrador.length()))
+	await bz.manda()
+	_check("enviar error sin nombre", bz.salio, bz.dice)
+	await _shot("buzon2")
+	var srv0: String = account.s.srv
+	account.s["srv"] = "http://127.0.0.1:9"
+	bz.borrador = "esto no se pierde"
+	bz.abre()
+	await bz.manda()
+	_check("sin internet el texto queda escrito", not bz.salio and menus.fields["buzon"].text == "esto no se pierde", bz.dice)
+	account.s["srv"] = srv0
+	bz.borrador = ""
+	menus.open_account()
+	await _wait(30)
 	if mail_file != "":
 		var email: String = "prueba@example.com"
 		await account.send_mail(email, pass2)
@@ -2290,6 +2320,10 @@ func _test_accounts() -> void:
 		await account.reset_password(email, _mail_code(mail_file), pass3)
 		_check("contraseña nueva por correo", account.logged(), account.msg)
 		pass2 = pass3
+		account.logout()
+		await _wait(30)
+		await account.auth(false, email, pass2)
+		_check("entrar con el correo", account.logged() and account.s.u == user, account.msg)
 	await account.delete_account(pass2)
 	_check("borrar cuenta", not account.logged(), account.msg)
 	await account.auth(false, user, pass2)

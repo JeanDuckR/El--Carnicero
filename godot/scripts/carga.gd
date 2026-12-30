@@ -223,6 +223,7 @@ func _carga() -> void:
 	_se_va()
 
 func _se_va() -> void:
+	Parche.Arranque.llego()
 	todo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if fotos != "":
 		await _foto("carga_fin")

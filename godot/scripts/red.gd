@@ -413,7 +413,7 @@ func _dentro(m: Dictionary) -> void:
 		return
 	jugadores[id].merge({"ok": true, "clave": clave, "look": aspecto}, true)
 	if not soy_host:
-		pedido(["hola", PROTO, clave, aspecto, volvi])
+		pedido(["hola", PROTO, clave, aspecto, volvi, Parche.Arranque.puesto])
 		_manda_todo()
 	cambio.emit()
 
@@ -435,6 +435,10 @@ func _de_sala(de: int, t: String, q: Array) -> bool:
 			if int(q[1]) != PROTO:
 				avisa(["version", PROTO], de)
 				return true
+			var suyo: int = int(q[5]) if q.size() > 5 else 0
+			if suyo != Parche.Arranque.puesto:
+				avisa(["arreglo", Parche.Arranque.puesto], de)
+				return true
 			for i in jugadores.keys():             # el mismo de antes, que se había cortado
 				if i != de and jugadores[i].clave == int(q[2]):
 					var viejo: Dictionary = jugadores[i]
@@ -455,6 +459,10 @@ func _de_sala(de: int, t: String, q: Array) -> bool:
 				_presenta()
 		["e", "version"]:
 			_corta("El anfitrión tiene %s del juego. Los dos necesitan la misma." % ("una versión más nueva" if q.size() > 1 and int(q[1]) > PROTO else "una versión más vieja"))
+		["e", "arreglo"]:
+			var otro: int = int(q[1]) if q.size() > 1 else 0
+			_corta("El anfitrión tiene un arreglo más nuevo del juego. Espera un minuto en la portada, cierra el juego y vuelve a abrirlo." if otro > Parche.Arranque.puesto
+				else "Tu juego tiene un arreglo más nuevo que el del anfitrión. Quien creó la sala tiene que esperar un minuto en la portada, cerrar el juego y volver a abrirlo.")
 		["e", "gente"]:
 			for g in (q[1] if q.size() > 1 and q[1] is Array else []):
 				if g is Array and g.size() >= 5 and jugadores.has(int(g[0])):

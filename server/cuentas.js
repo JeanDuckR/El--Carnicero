@@ -23,9 +23,12 @@
 //   POST /api/cuenta/correo/confirmar { c }       (con sesion) confirma el correo con el codigo
 //   POST /api/cuenta/olvide    { e }              manda un codigo para crear contrasena nueva (si el correo esta confirmado)
 //   POST /api/cuenta/restablecer { e, c, nueva }  cambia la contrasena con ese codigo y deja la sesion iniciada
-// El correo es opcional: hace falta RESEND_API_KEY (y MAIL_FROM) en el servidor; sin eso las rutas de correo responden 503.
+//   POST /api/cuenta/buzon     { t, x, n, v, so } manda una sugerencia (con sesion, va firmada); lo demas esta en buzon.js
+// "u" en /entrar puede ser el nombre o el correo confirmado.
+// El correo es opcional: hace falta BREVO_API_KEY o RESEND_API_KEY, y MAIL_FROM, en el servidor; sin eso responden 503.
 // La sesion va en la cabecera  Authorization: Bearer <token>.
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
+const crearBuzon = require('./buzon.js');
 
 const MAX_CUERPO = 80 * 1024;        // bytes que se aceptan en una peticion
 const MAX_DATOS = 60000;             // caracteres del progreso (JSON) por cuenta
@@ -102,7 +105,11 @@ module.exports = function crearCuentas(opts = {}) {
   const duradero = almacen.tipo === 'upstash' || !env.RENDER;
   // correo (recuperar contrasena): Resend por HTTP si hay RESEND_API_KEY (MAIL_FROM = remitente); opts.correo(a, asunto, texto) para pruebas
   // CORREO_PRUEBA=<archivo>: en vez de mandar, anota cada correo (una linea JSON) en ese archivo; solo para pruebas locales
-  const enviar = opts.correo || (env.CORREO_PRUEBA && !env.RENDER ? async (a, asunto, texto) => { require('fs').appendFileSync(env.CORREO_PRUEBA, JSON.stringify({ a, asunto, texto }) + '\n'); } : env.RESEND_API_KEY ? async (a, asunto, texto) => {
+  const enviar = opts.correo || (env.CORREO_PRUEBA && !env.RENDER ? async (a, asunto, texto) => { require('fs').appendFileSync(env.CORREO_PRUEBA, JSON.stringify({ a, asunto, texto }) + '\n'); } : env.BREVO_API_KEY && env.MAIL_FROM ? async (a, asunto, texto) => {
+    const de = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(env.MAIL_FROM) || [0, 'Carne de Corral', env.MAIL_FROM.trim()];
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ sender: { name: de[1] || 'Carne de Corral', email: de[2] }, to: [{ email: a }], subject: asunto, textContent: texto }), signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  } : env.RESEND_API_KEY ? async (a, asunto, texto) => {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM || 'Carne de Corral <onboarding@resend.dev>', to: [a], subject: asunto, text: texto }), signal: AbortSignal.timeout(10000) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
   } : null);
@@ -201,6 +208,8 @@ module.exports = function crearCuentas(opts = {}) {
     return p;
   }
 
+  const buzon = crearBuzon({ leer, guardar, bloquear, contar, bloqueado, conSesion, leerCuerpo, resp, fail, limite: LIMITE, clave: opts.buzonClave || env.BUZON_CLAVE });
+
   async function registro(req, res, ip) {
     const b = await leerCuerpo(req), { u, k } = nombreValido(b.u), p = claveValida(b.p), e = b.e ? correoValido(b.e) : '';
     if (e && !enviar) throw sinCorreo();
@@ -221,11 +230,13 @@ module.exports = function crearCuentas(opts = {}) {
   }
 
   async function entrar(req, res, ip) {
-    const b = await leerCuerpo(req), u = String(b.u == null ? '' : b.u).trim().slice(0, 40), p = String(b.p == null ? '' : b.p).slice(0, 200), k = u.toLowerCase();
+    const b = await leerCuerpo(req), u = String(b.u == null ? '' : b.u).trim().slice(0, 254), p = String(b.p == null ? '' : b.p).slice(0, 200);
+    let k = u.toLowerCase();
     if (bloqueado('ip:' + ip, 25) || bloqueado('u:' + k, 8)) throw LIMITE();
+    if (REG_CORREO.test(k)) { const m = await leer('m:' + k); if (m && m.k) k = m.k; if (bloqueado('u:' + k, 8)) throw LIMITE(); }
     const r = await bloquear('c:' + k, async () => {
       const reg = REG_NOMBRE.test(k) ? await leer('c:' + k) : null;
-      if (!(await claveOk(reg, p))) { contar('ip:' + ip); contar('u:' + k); throw fail(401, 'clave', 'Nombre o contraseña incorrectos.'); }
+      if (!(await claveOk(reg, p))) { contar('ip:' + ip); contar('u:' + k); throw fail(401, 'clave', 'Usuario o contraseña incorrectos.'); }
       const s = sesionNueva(); limpiar(reg); reg.ses.push(s.ses); limpiar(reg);
       await guardar('c:' + k, reg);
       return { reg, token: reg.k + '.' + s.sec };
@@ -278,6 +289,7 @@ module.exports = function crearCuentas(opts = {}) {
       if (!(await claveOk(reg, String(b.p == null ? '' : b.p).slice(0, 200)))) { contar('ip:' + ip); contar('u:' + reg.k); throw fail(401, 'clave', 'La contraseña no es correcta.'); }
       if (reg.e) { try { await almacen.del('m:' + reg.e); } catch (x) { /* nada */ } }
       try { await almacen.del('c:' + reg.k); } catch (e) { throw fail(503, 'almacen', 'El servidor no pudo borrar la cuenta. Inténtalo en unos minutos.'); }
+      try { await buzon.olvida(reg.u); } catch (x) { /* nada */ }
       log('Cuentas: cuenta borrada "' + reg.u + '"');
     });
     resp(res, 200, { ok: true, k });
@@ -383,6 +395,9 @@ module.exports = function crearCuentas(opts = {}) {
       if (ruta === 'tabla' && m === 'GET') return await tablaGet(req, res);
       if (ruta === 'puntaje' && m === 'POST') return await tablaPut(req, res, ip);
       if (ruta === 'borrar' && m === 'POST') return await borrar(req, res, ip);
+      if (ruta === 'buzon' && m === 'POST') return await buzon.manda(req, res, ip);
+      if (ruta === 'buzon' && m === 'GET') return await buzon.lista(req, res, ip);
+      if (ruta === 'buzon/borrar' && m === 'POST') return await buzon.borra(req, res, ip);
       if (ruta === 'correo' && m === 'POST') return await correo(req, res, ip);
       if (ruta === 'correo/confirmar' && m === 'POST') return await correoConfirmar(req, res, ip);
       if (ruta === 'olvide' && m === 'POST') return await olvide(req, res, ip);
@@ -398,6 +413,7 @@ module.exports = function crearCuentas(opts = {}) {
   return {
     // true si la direccion era de las cuentas (y ya se atendio)
     handle(req, res, u) {
+      if (u === '/buzon' && req.method === 'GET') { crearBuzon.pagina(req, res); return true; }
       if (u.indexOf('/api/cuenta/') !== 0) return false;
       atender(req, res, u.slice(12));
       return true;

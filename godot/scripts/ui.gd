@@ -631,6 +631,10 @@ static func vestir() -> void:
 	t.set_stylebox("focus", "LineEdit", lisa(Color(0, 0, 0, 0), Color(0.90, 0.35, 0.22), 2))
 	t.set_color("font_color", "LineEdit", HUESO)
 	t.set_color("caret_color", "LineEdit", ORO)
+	for q in ["normal", "focus"]:
+		t.set_stylebox(q, "TextEdit", t.get_stylebox(q, "LineEdit"))
+	t.set_color("font_color", "TextEdit", HUESO)
+	t.set_color("caret_color", "TextEdit", ORO)
 	var riel := lisa(Color(0, 0, 0, 0.45), Color(0, 0, 0, 0), 0, Vector2(5, 0))
 	t.set_stylebox("scroll", "VScrollBar", riel)
 	t.set_stylebox("scroll_focus", "VScrollBar", riel)

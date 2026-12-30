@@ -22,6 +22,7 @@ var tabs: Array = []            # pestañas del menú abierto: [opciones, la pue
 var cam: Camera3D
 var cam_t: float = 0.0
 var coop := CoopUi.new()        # pantallas del cooperativo
+var buzon := Buzon.new(self)     # pantalla de sugerencias
 var elige := ControlesUi.new()  # pantallas para cambiar las teclas y los botones del mando
 
 func _ready() -> void:
@@ -62,6 +63,18 @@ func _process(delta: float) -> void:
 		_mueve_vista(delta)
 	if kind == "sala":
 		coop.cada(delta)
+	if box != null and main.touch_on:
+		_sobre_teclado(DisplayServer.virtual_keyboard_get_height())
+
+## En el celular, sube la ventana para que el teclado no tape lo que se está escribiendo.
+func _sobre_teclado(alto: int) -> void:
+	var c: Control = get_viewport().gui_get_focus_owner()
+	var sube: float = 0.0
+	if alto > 0 and c != null and box.is_ancestor_of(c):
+		var pantalla: float = box.size.y
+		var tapa: float = alto * pantalla / float(maxi(get_window().size.y, 1))
+		sube = clampf(c.get_global_rect().end.y - box.position.y + 10.0 - (pantalla - tapa), 0.0, tapa)
+	box.position.y = -sube
 
 # ---------------------------------------------------------------- piezas
 func _abre(k: String, dim: float) -> ColorRect:
@@ -151,12 +164,18 @@ func otra_pestana(d: int) -> void:
 func _portada(k: String) -> VBoxContainer:
 	var bg: ColorRect = _abre(k, 0.94)
 	bg.color.a = 0.0 if en_vista() else 0.94
-	var l: Label = Ui.contorno(Ui.texto(bg, "♪ «Balefire», de Scott Buckley (CC BY 4.0)\nVersión " + main.VERSION, 14, Color(Ui.HUESO, 0.55), "texto", HORIZONTAL_ALIGNMENT_RIGHT), 3)
+	var l: Label = Ui.contorno(Ui.texto(bg, "♪ «Balefire», de Scott Buckley (CC BY 4.0)\nVersión " + Parche.version(main.VERSION) + ("  ·  Hay un arreglo listo: cierra y abre el juego" if Parche.nuevo > 0 else ""), 14, Color(Ui.HUESO, 0.55), "texto", HORIZONTAL_ALIGNMENT_RIGHT), 3)
 	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var vb: VBoxContainer = Ui.portada(bg)
 	bg.move_child(l, -1)
+	if Parche.nuevo == 0:
+		var p := Parche.new()
+		p.listo.connect(func(_n):
+			if is_instance_valid(l):
+				l.text += "  ·  Hay un arreglo listo: cierra y abre el juego")
+		main.add_child(p)
 	return vb
 
 func _par(vb: Node, botones: Array) -> void:
@@ -234,6 +253,7 @@ func ajustes(tab: String = "sonido") -> void:
 		for q in Ajustes.lista(tab, main.touch_on, Mando.hay()):
 			main.ajuste_cambio(q[0])
 		ajustes(tab)).custom_minimum_size.x = 220.0
+	_button(pie, "Sugerencias", buzon.abre).custom_minimum_size.x = 220.0
 	_button(pie, "Listo", back).custom_minimum_size.x = 220.0
 
 func _avisa_calidad() -> void:
@@ -442,6 +462,7 @@ func atras() -> void:
 		"dif": inicio()
 		"logros", "cuenta", "ajustes": back()
 		"teclas", "mandos", "acomoda": ajustes("controles")
+		"buzon": ajustes()
 		"pregunta": vuelve_a.call()
 		"e24_lobby": main.endless.ui.menu()
 		"e24_shop": main.endless.ui.lobby()
@@ -588,7 +609,7 @@ func account() -> void:
 						ac.message("Listo: tu progreso está al día.", 1)], ["Cerrar sesión", ac.logout]])
 				var more: Array = [["Cambiar contraseña", _form.bind(1)], ["Borrar cuenta", _form.bind(2)]]
 				if has_mail:
-					more.append(["Correo", _form.bind(3)])
+					more.append(["Cambiar correo" if s.get("mail", "") != "" else "Agregar correo", _form.bind(3)])
 				_row(vb, more)
 	else:
 		status_lbl = null
@@ -604,10 +625,13 @@ func account() -> void:
 			else:
 				_row(vb, [["Enviar código", func(): ac.forgot(_val("e"))], ["Cancelar", _form.bind(0)]])
 		else:
-			_field(vb, "u", "Usuario", str(s.get("u", "")))
+			if ac.info.get("ok", false) and not has_mail:
+				_label(vb, "El correo es opcional y este servidor todavía no lo tiene activado.", 13, Ui.APAGADO)
+			_field(vb, "u", "Usuario o correo" if has_mail else "Usuario", str(s.get("u", "")))
 			_field(vb, "p", "Contraseña", "", true)
 			if has_mail:
 				_field(vb, "e", "Correo (opcional)")
+				_label(vb, "Pon tu correo solo al crear la cuenta. Sirve para entrar y para recuperar la contraseña.", 13, Ui.APAGADO)
 			_field(vb, "srv", "Servidor", ac.server)
 			var row: Array = [["Iniciar sesión", _auth.bind(false)], ["Crear cuenta", _auth.bind(true)]]
 			if has_mail:

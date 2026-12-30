@@ -110,6 +110,20 @@ func _menus() -> void:
 	await _cuadros(4)
 	_check(main.menus.kind == "ajustes" and g.sel is Ui.Perilla, "Ajustes abre con el primer control elegido: " + _que(g.sel))
 	await _shot("2_sonido")
+	main.menus.buzon.abre()
+	await _cuadros(4)
+	for i in range(8):
+		if g.sel is TextEdit:
+			break
+		await _aprieta(JOY_BUTTON_DPAD_DOWN)
+	_check(g.sel is TextEdit, "el mando llega al cuadro de sugerencias: " + _que(g.sel))
+	await _aprieta(JOY_BUTTON_A)
+	_check(main.get_viewport().gui_get_focus_owner() is TextEdit, "A empieza a escribir")
+	await _aprieta(JOY_BUTTON_B)
+	_check(main.get_viewport().gui_get_focus_owner() == null and main.menus.kind == "buzon", "B deja de escribir sin salir")
+	await _aprieta(JOY_BUTTON_B)
+	await _cuadros(4)
+	_check(main.menus.kind == "ajustes", "otra vez B vuelve a Ajustes")
 	var v0: int = Ajustes.v.general
 	await _aprieta(JOY_BUTTON_DPAD_LEFT)
 	_check(Ajustes.v.general == v0 - 5, "izquierda baja el volumen: %d" % Ajustes.v.general)

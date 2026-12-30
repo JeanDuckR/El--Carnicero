@@ -224,6 +224,14 @@
   ]
  },
  {
+  "clase": "StandardMaterial3D",
+  "shading_mode": 0,
+  "use_z_clip_scale": true,
+  "uno": [
+   "of"
+  ]
+ },
+ {
   "clase": "shader",
   "de": "res://arte/adorno.gdshader",
   "uno": [

@@ -83,6 +83,10 @@ En la misma Wi-Fi también se puede jugar sin internet. El servidor en línea es
 
 Si va lento: **Ajustes → Imagen → Calidad gráfica → Baja**. Si se traba por falta de memoria, elige **Patata** y vuelve a abrir el juego.
 
+## Arreglos automáticos
+
+Desde la 2.2, el juego pregunta en GitHub si hay un arreglo chico para tu versión, lo baja mientras juegas y lo usa la próxima vez que lo abres. No manda ningún dato tuyo y solo acepta archivos firmados por el proyecto. Se apaga en **Ajustes → Imagen**.
+
 ## Abrir el proyecto
 
 El juego está hecho con [Godot 4.8](https://godotengine.org/). Clona el repositorio, abre `godot/project.godot` y aprieta `F5`. La primera vez tarda varios minutos mientras prepara las imágenes.
